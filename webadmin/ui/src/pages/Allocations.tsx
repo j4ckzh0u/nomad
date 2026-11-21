@@ -4,6 +4,7 @@ import { Button, Card, Input, Modal, Select, Space, Table, Tabs, Tag, Typography
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import ExecTerminal from './ExecTerminal'
 
 interface Allocation {
   ID: string
@@ -281,6 +282,7 @@ export default function AllocationsPage() {
             items={[
               { key: 'logs', label: 'Logs', children: <LogsPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
               { key: 'files', label: 'Files', children: <FilesPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
+              { key: 'exec', label: 'Exec', children: <ExecTerminal clusterId={clusterId} allocId={openAlloc.ID} /> },
             ]}
           />
         )}

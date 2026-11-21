@@ -63,7 +63,7 @@ WEBADMIN_ADDR=':8443' \
 
 ## 功能页面
 
-Dashboard、集群管理（增删改/健康检查/TLS+token）、Jobs（HCL 编辑器/Scale/Deregister/Purge/详情）、Allocations（日志流/文件浏览）、Deployments、Evaluations、Nodes（drain/eligibility）、Namespaces、Node Pools、Quotas、Variables、Storage（CSI/Host Volumes/Claims/Snapshots）、Services、ACL、Sentinel、Operator（Autopilot/Raft/Scheduler/Keyring）、Users+RBAC、Audit。
+Dashboard、集群管理（增删改/健康检查/TLS+token）、Jobs（HCL 编辑器/Scale/Dispatch/Deregister/Purge/详情）、Allocations（日志流/文件浏览/**Web 终端 exec**，xterm.js over websocket）、Deployments、Evaluations、Nodes（drain/eligibility）、Namespaces、Node Pools、Quotas、Variables、Storage（CSI/Host Volumes 注册与注销/Claims/Snapshots）、Services、ACL、Sentinel、Operator（Autopilot 开关/Raft/Scheduler/Keyring/Utilization）、Metrics（Prometheus）、Users+RBAC、Audit。
 
 Enterprise-only 端点（Sentinel 等）在 CE 集群上自动降级提示。
 

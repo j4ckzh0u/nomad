@@ -19,7 +19,7 @@ func TestPermForPath(t *testing.T) {
 		{"POST", "/v1/allocation/abc/stop", "", "alloc", "stop"},
 		{"GET", "/v1/client/fs/logs/abc", "", "alloc", "logs"},
 		{"GET", "/v1/client/fs/ls/abc", "", "alloc", "read"},
-		{"POST", "/v1/client/alloc_exec/abc", "", "alloc", "exec"},
+		{"GET", "/v1/client/allocation/abc/exec", "task=web&command=%5B%22sh%22%5D", "alloc", "exec"},
 		{"GET", "/v1/nodes", "", "node", "read"},
 		{"POST", "/v1/node/abc/drain", "", "node", "drain"},
 		{"POST", "/v1/node/abc/eligibility", "", "node", "write"},

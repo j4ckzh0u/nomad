@@ -126,7 +126,7 @@ func permForPath(method, path, rawQuery string) (string, string) {
 		if strings.Contains(path, "/fs/logs") {
 			return "alloc", "logs"
 		}
-		if strings.Contains(path, "alloc_exec") {
+		if strings.HasSuffix(path, "/exec") {
 			return "alloc", "exec"
 		}
 		return "alloc", action
@@ -212,6 +212,10 @@ func (h *Handler) clusterProxy() http.Handler {
 					req.Header.Set("X-Nomad-Token", c.Token)
 				}
 				req.Header.Del("Cookie")
+				// Strip Origin: the browser's origin is webadmin's, not the
+				// cluster's — Nomad's websocket upgrader would reject the
+				// mismatch for alloc exec.
+				req.Header.Del("Origin")
 			},
 			Transport: transportClient.Transport,
 			ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
