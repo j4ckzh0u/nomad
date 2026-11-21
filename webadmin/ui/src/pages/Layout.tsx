@@ -38,6 +38,7 @@ const items = [
   { key: '/services', icon: <RetweetOutlined />, label: 'Services' },
   { key: '/acl', icon: <SafetyOutlined />, label: 'ACL' },
   { key: '/sentinel', icon: <ScheduleOutlined />, label: 'Sentinel' },
+  { key: '/operator', icon: <SafetyOutlined />, label: 'Operator' },
   { key: '/clusters', icon: <DashboardOutlined />, label: 'Clusters' },
   { key: '/users', icon: <TeamOutlined />, label: 'Users' },
   { key: '/audit', icon: <AuditOutlined />, label: 'Audit' },

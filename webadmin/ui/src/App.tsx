@@ -25,6 +25,7 @@ import SentinelPage from './pages/Sentinel'
 import StoragePage from './pages/Storage'
 import ServicesPage from './pages/Services'
 import DeploymentsPage from './pages/Deployments'
+import OperatorPage from './pages/Operator'
 
 export default function App() {
   const user = useAppStore((s) => s.user)
@@ -82,6 +83,7 @@ export default function App() {
         <Route path="/storage" element={<StoragePage />} />
         <Route path="/services" element={<ServicesPage />} />
         <Route path="/deployments" element={<DeploymentsPage />} />
+        <Route path="/operator" element={<OperatorPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
