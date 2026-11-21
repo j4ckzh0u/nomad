@@ -1,0 +1,178 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/hashicorp/nomad/webadmin/internal/auth"
+	"github.com/hashicorp/nomad/webadmin/internal/nomad"
+)
+
+// NewRouter builds the full HTTP router.
+func (h *Handler) NewRouter() http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID)
+	r.Use(middleware.RealIP)
+	r.Use(middleware.Recoverer)
+	r.Use(h.Auth.Middleware)
+
+	r.Route("/api/v1", func(r chi.Router) {
+		r.Post("/auth/login", h.login)
+		r.Post("/auth/logout", h.logout)
+
+		r.Group(func(r chi.Router) {
+			r.Use(auth.RequireAuth)
+
+			r.Get("/auth/me", h.me)
+			r.Get("/audit", auth.RequirePerm(h.Store, "admin", "audit")(http.HandlerFunc(h.listAudit)).ServeHTTP)
+
+			// User administration.
+			r.With(auth.RequirePerm(h.Store, "admin", "users")).Get("/users", h.listUsers)
+			r.With(auth.RequirePerm(h.Store, "admin", "users")).Post("/users", h.createUser)
+
+			// Roles (read for all authenticated users).
+			r.Get("/roles", h.listRoles)
+
+			// Cluster registry.
+			r.Get("/clusters", h.listClusters)
+			r.With(auth.RequirePerm(h.Store, "cluster", "write")).Post("/clusters", h.createCluster)
+
+			r.Route("/clusters/{cid}", func(r chi.Router) {
+				r.Get("/", h.getCluster)
+				r.With(auth.RequirePerm(h.Store, "cluster", "write")).Put("/", h.updateCluster)
+				r.With(auth.RequirePerm(h.Store, "cluster", "delete")).Delete("/", h.deleteCluster)
+				r.With(auth.RequirePerm(h.Store, "cluster", "read")).Get("/health", h.clusterHealth)
+
+				// Generic reverse proxy to the cluster's Nomad API.
+				r.With(h.proxyPerm).Handle("/proxy/v1/*", h.clusterProxy())
+			})
+		})
+	})
+
+	return r
+}
+
+func (h *Handler) listRoles(w http.ResponseWriter, r *http.Request) {
+	roles, err := h.Store.ListRoles()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, roles)
+}
+
+// proxyPerm maps the proxied Nomad path + HTTP method to a platform permission.
+func (h *Handler) proxyPerm(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u := auth.UserFrom(r.Context())
+		cid := chi.URLParam(r, "cid")
+		resource, action := permForPath(r.Method, proxyPath(r))
+		ok, err := h.Store.UserHasPermission(u.ID, cid, resource, action)
+		if err != nil || !ok {
+			h.Audit.Record(r, cid, "proxy.deny", http.StatusForbidden, resource+":"+action)
+			writeErr(w, http.StatusForbidden, "forbidden: missing "+resource+":"+action)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// proxyPath extracts the Nomad-side path from /proxy/v1/... requests.
+func proxyPath(r *http.Request) string {
+	// chi leaves the wildcard in r.URL.Path; strip the platform prefix.
+	p := r.URL.Path
+	if i := strings.Index(p, "/proxy/"); i >= 0 {
+		return p[i+len("/proxy"):]
+	}
+	return p
+}
+
+// permForPath maps a Nomad API path to (resource, action).
+func permForPath(method, path string) (string, string) {
+	action := "read"
+	if method != http.MethodGet && method != http.MethodHead {
+		action = "write"
+	}
+	seg := strings.TrimPrefix(path, "/v1/")
+	head := strings.SplitN(seg, "/", 2)[0]
+	switch head {
+	case "jobs":
+		return "job", action
+	case "allocations":
+		return "alloc", action
+	case "nodes":
+		if strings.Contains(path, "/drain") {
+			return "node", "drain"
+		}
+		return "node", action
+	case "deployments":
+		return "deploy", action
+	case "namespaces":
+		return "ns", action
+	case "quotas":
+		return "quota", action
+	case "variables":
+		return "var", action
+	case "acl":
+		return "acl", action
+	case "volumes", "csi", "host_volumes", "snapshots":
+		return "storage", action
+	case "agent", "status", "operator", "sentinel", "system", "regions", "search":
+		return "cluster", action
+	default:
+		return "cluster", action
+	}
+}
+
+// clusterProxy reverse-proxies /proxy/v1/* to the cluster's Nomad HTTP API.
+func (h *Handler) clusterProxy() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cid := chi.URLParam(r, "cid")
+		c, err := h.Store.GetCluster(cid)
+		if err != nil {
+			writeErr(w, http.StatusNotFound, "cluster not found")
+			return
+		}
+
+		target, err := url.Parse(c.NomadAddr)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "invalid cluster address")
+			return
+		}
+
+		transportClient, err := nomad.HTTPClient(c)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "tls config: "+err.Error())
+			return
+		}
+
+		// Rewrite /api/v1/clusters/{cid}/proxy/v1/... -> {addr}/v1/...
+		rest := proxyPath(r)
+		target.Path = strings.TrimSuffix(target.Path, "/") + rest
+		target.RawQuery = r.URL.RawQuery
+
+		proxy := &httputil.ReverseProxy{
+			Director: func(req *http.Request) {
+				req.URL.Scheme = target.Scheme
+				req.URL.Host = target.Host
+				req.URL.Path = target.Path
+				req.URL.RawPath = ""
+				req.Host = target.Host
+				if c.Token != "" {
+					req.Header.Set("X-Nomad-Token", c.Token)
+				}
+				req.Header.Del("Cookie")
+			},
+			Transport: transportClient.Transport,
+			ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+				writeErr(w, http.StatusBadGateway, "upstream error: "+err.Error())
+			},
+		}
+		proxy.ServeHTTP(w, r)
+	})
+}
