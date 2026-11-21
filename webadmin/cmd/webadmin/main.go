@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/hashicorp/nomad/webadmin/internal/api"
 	"github.com/hashicorp/nomad/webadmin/internal/audit"
@@ -22,6 +24,8 @@ func main() {
 		dataDir   = flag.String("data-dir", envOr("WEBADMIN_DATA_DIR", "./data"), "data directory")
 		adminPass = flag.String("admin-password", envOr("WEBADMIN_ADMIN_PASSWORD", ""), "bootstrap admin password (first run only)")
 		adminUser = flag.String("admin-username", envOr("WEBADMIN_ADMIN_USERNAME", "admin"), "bootstrap admin username")
+		secureCk  = flag.Bool("secure-cookies", envBool("WEBADMIN_SECURE_COOKIES"), "set Secure flag on session cookie (enable behind HTTPS)")
+		maxFails  = flag.Int("max-login-fails", envInt("WEBADMIN_MAX_LOGIN_FAILS", 5), "failed logins per IP per 5min before lockout (0 disables)")
 	)
 	flag.Parse()
 
@@ -67,7 +71,11 @@ func main() {
 
 	h := &api.Handler{
 		Store: st,
-		Auth:  &auth.Service{Store: st},
+		Auth: &auth.Service{
+			Store:         st,
+			SecureCookies: *secureCk,
+			MaxLoginFails: *maxFails,
+		},
 		Audit: &audit.Logger{Store: st},
 		Config: api.Config{
 			AdminPassword: *adminPass,
@@ -88,6 +96,20 @@ func main() {
 func envOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
+	}
+	return def
+}
+
+func envBool(key string) bool {
+	v := strings.ToLower(os.Getenv(key))
+	return v == "1" || v == "true" || v == "yes"
+}
+
+func envInt(key string, def int) int {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			return n
+		}
 	}
 	return def
 }

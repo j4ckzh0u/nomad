@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"path/filepath"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -14,7 +15,8 @@ import (
 
 // Store wraps the SQLite database.
 type Store struct {
-	db *sql.DB
+	db       *sql.DB
+	tokenKey []byte
 }
 
 // New opens (or creates) the SQLite database at path and runs migrations.
@@ -23,7 +25,12 @@ func New(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	key, err := loadTokenKey(filepath.Dir(path))
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	s := &Store{db: db, tokenKey: key}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
@@ -327,7 +334,7 @@ type Cluster struct {
 
 const clusterCols = `id,name,description,nomad_addr,region,ca_cert,verify_tls,token,status,last_check_at,created_at,updated_at`
 
-func scanCluster(row interface{ Scan(...any) error }) (*Cluster, error) {
+func scanCluster(s *Store, row interface{ Scan(...any) error }) (*Cluster, error) {
 	var c Cluster
 	var vtls int
 	err := row.Scan(&c.ID, &c.Name, &c.Description, &c.NomadAddr, &c.Region, &c.CaCert,
@@ -335,6 +342,11 @@ func scanCluster(row interface{ Scan(...any) error }) (*Cluster, error) {
 	c.VerifyTLS = vtls != 0
 	if err != nil {
 		return nil, err
+	}
+	if c.Token != "" {
+		if pt, err := s.decryptToken(c.Token); err == nil {
+			c.Token = pt
+		}
 	}
 	return &c, nil
 }
@@ -349,15 +361,19 @@ func (s *Store) CreateCluster(c *Cluster) error {
 	if c.ID == "" {
 		c.ID = newID()
 	}
+	encTok, err := s.encryptToken(c.Token)
+	if err != nil {
+		return err
+	}
 	c.CreatedAt, c.UpdatedAt = now, now
-	_, err := s.db.Exec(`INSERT INTO clusters (`+clusterCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-		c.ID, c.Name, c.Description, c.NomadAddr, c.Region, c.CaCert, vtls, c.Token, c.Status, c.LastCheckAt, c.CreatedAt, c.UpdatedAt)
+	_, err = s.db.Exec(`INSERT INTO clusters (`+clusterCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+		c.ID, c.Name, c.Description, c.NomadAddr, c.Region, c.CaCert, vtls, encTok, c.Status, c.LastCheckAt, c.CreatedAt, c.UpdatedAt)
 	return err
 }
 
 // GetCluster fetches a cluster by id.
 func (s *Store) GetCluster(id string) (*Cluster, error) {
-	return scanCluster(s.db.QueryRow(`SELECT `+clusterCols+` FROM clusters WHERE id=?`, id))
+	return scanCluster(s, s.db.QueryRow(`SELECT `+clusterCols+` FROM clusters WHERE id=?`, id))
 }
 
 // ListClusters returns all clusters.
@@ -369,7 +385,7 @@ func (s *Store) ListClusters() ([]*Cluster, error) {
 	defer rows.Close()
 	var out []*Cluster
 	for rows.Next() {
-		c, err := scanCluster(rows)
+		c, err := scanCluster(s, rows)
 		if err != nil {
 			return nil, err
 		}
@@ -384,9 +400,13 @@ func (s *Store) UpdateCluster(c *Cluster) error {
 	if c.VerifyTLS {
 		vtls = 1
 	}
+	encTok, err := s.encryptToken(c.Token)
+	if err != nil {
+		return err
+	}
 	c.UpdatedAt = time.Now().Unix()
 	res, err := s.db.Exec(`UPDATE clusters SET name=?,description=?,nomad_addr=?,region=?,ca_cert=?,verify_tls=?,token=?,updated_at=? WHERE id=?`,
-		c.Name, c.Description, c.NomadAddr, c.Region, c.CaCert, vtls, c.Token, c.UpdatedAt, c.ID)
+		c.Name, c.Description, c.NomadAddr, c.Region, c.CaCert, vtls, encTok, c.UpdatedAt, c.ID)
 	if err != nil {
 		return err
 	}

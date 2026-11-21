@@ -3,6 +3,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"strconv"
@@ -57,11 +58,16 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	}
 	token, u, err := h.Auth.Login(req.Username, req.Password, clientIP(r), r.UserAgent())
 	if err != nil {
+		if errors.Is(err, auth.ErrRateLimited) {
+			h.Audit.Record(r, "", "auth.login.ratelimited", http.StatusTooManyRequests, req.Username)
+			writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
+			return
+		}
 		h.Audit.Record(r, "", "auth.login.fail", http.StatusUnauthorized, req.Username)
 		writeErr(w, http.StatusUnauthorized, "invalid username or password")
 		return
 	}
-	auth.SetCookie(w, token)
+	h.Auth.SetCookie(w, token)
 	h.Audit.Record(r, "", "auth.login", http.StatusOK, u.Username)
 	writeJSON(w, http.StatusOK, map[string]any{"user": publicUser(u)})
 }

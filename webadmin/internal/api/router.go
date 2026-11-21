@@ -74,7 +74,7 @@ func (h *Handler) proxyPerm(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u := auth.UserFrom(r.Context())
 		cid := chi.URLParam(r, "cid")
-		resource, action := permForPath(r.Method, proxyPath(r))
+		resource, action := permForPath(r.Method, proxyPath(r), r.URL.RawQuery)
 		ok, err := h.Store.UserHasPermission(u.ID, cid, resource, action)
 		if err != nil || !ok {
 			h.Audit.Record(r, cid, "proxy.deny", http.StatusForbidden, resource+":"+action)
@@ -96,7 +96,7 @@ func proxyPath(r *http.Request) string {
 }
 
 // permForPath maps a Nomad API path to (resource, action).
-func permForPath(method, path string) (string, string) {
+func permForPath(method, path, rawQuery string) (string, string) {
 	action := "read"
 	if method != http.MethodGet && method != http.MethodHead {
 		action = "write"
@@ -105,6 +105,9 @@ func permForPath(method, path string) (string, string) {
 	head := strings.SplitN(seg, "/", 2)[0]
 	switch head {
 	case "jobs", "job", "validate":
+		if method == http.MethodDelete && strings.Contains(rawQuery, "purge=true") {
+			return "job", "purge"
+		}
 		switch lastSeg(path) {
 		case "stop":
 			return "job", "stop"
@@ -122,6 +125,9 @@ func permForPath(method, path string) (string, string) {
 	case "client": // fs/logs, exec, gc — allocation-scoped operations
 		if strings.Contains(path, "/fs/logs") {
 			return "alloc", "logs"
+		}
+		if strings.Contains(path, "alloc_exec") {
+			return "alloc", "exec"
 		}
 		return "alloc", action
 	case "nodes", "node":
@@ -149,7 +155,7 @@ func permForPath(method, path string) (string, string) {
 		return "var", action
 	case "acl":
 		return "acl", action
-	case "volumes", "volume", "plugins":
+	case "volumes", "volume", "plugins", "csi", "host-volumes", "volume-claims":
 		return "storage", action
 	default:
 		// agent, status, operator, sentinel, system, regions, search,
