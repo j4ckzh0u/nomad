@@ -129,6 +129,12 @@ func permForPath(method, path, rawQuery string) (string, string) {
 		if strings.HasSuffix(path, "/exec") {
 			return "alloc", "exec"
 		}
+		if strings.HasSuffix(path, "/restart") {
+			return "alloc", "restart"
+		}
+		if strings.HasSuffix(path, "/signal") || strings.HasSuffix(path, "/pause") {
+			return "alloc", "write"
+		}
 		return "alloc", action
 	case "nodes", "node":
 		if strings.Contains(path, "/drain") {

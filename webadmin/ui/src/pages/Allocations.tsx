@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Card, Input, message, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
@@ -204,6 +204,7 @@ function LogsPanel({ clusterId, allocId }: { clusterId: string; allocId: string 
 
 export default function AllocationsPage() {
   const clusterId = useAppStore((s) => s.clusterId)
+  const qc = useQueryClient()
   const [jobFilter, setJobFilter] = useState('')
   const [openAlloc, setOpenAlloc] = useState<Allocation | null>(null)
 
@@ -216,6 +217,15 @@ export default function AllocationsPage() {
       ),
     enabled: !!clusterId,
     refetchInterval: 10_000,
+  })
+
+  const act = useMutation({
+    mutationFn: ({ id, op }: { id: string; op: 'stop' | 'restart' }) =>
+      op === 'stop'
+        ? api.proxySend(clusterId!, `/allocation/${id}/stop`, 'PUT')
+        : api.proxySend(clusterId!, `/client/allocation/${id}/restart`, 'PUT'),
+    onSuccess: (_d, v) => { message.success(`alloc ${v.op} requested`); qc.invalidateQueries({ queryKey: ['allocs'] }) },
+    onError: (e) => message.error(e.message),
   })
 
   if (!clusterId) return <Card>Select a cluster first.</Card>
@@ -270,21 +280,32 @@ export default function AllocationsPage() {
       </Card>
 
       <Modal
-        title={openAlloc ? `Logs — ${openAlloc.JobID} / ${openAlloc.ID.slice(0, 8)}` : ''}
+        title={openAlloc ? `Alloc ${openAlloc.JobID} / ${openAlloc.ID.slice(0, 8)}` : ''}
         open={!!openAlloc}
         onCancel={() => setOpenAlloc(null)}
         footer={null}
-        width={860}
+        width={920}
         destroyOnHidden
       >
         {openAlloc && clusterId && (
-          <Tabs
-            items={[
-              { key: 'logs', label: 'Logs', children: <LogsPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
-              { key: 'files', label: 'Files', children: <FilesPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
-              { key: 'exec', label: 'Exec', children: <ExecTerminal clusterId={clusterId} allocId={openAlloc.ID} /> },
-            ]}
-          />
+          <>
+            <Space style={{ marginBottom: 8 }}>
+              <Tag>{openAlloc.ClientStatus}</Tag>
+              <Popconfirm title="Stop this allocation?" onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'stop' })}>
+                <Button size="small" danger disabled={openAlloc.ClientStatus !== 'running'}>Stop</Button>
+              </Popconfirm>
+              <Popconfirm title="Restart tasks in this allocation?" onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'restart' })}>
+                <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}>Restart</Button>
+              </Popconfirm>
+            </Space>
+            <Tabs
+              items={[
+                { key: 'logs', label: 'Logs', children: <LogsPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
+                { key: 'files', label: 'Files', children: <FilesPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
+                { key: 'exec', label: 'Exec', children: <ExecTerminal clusterId={clusterId} allocId={openAlloc.ID} /> },
+              ]}
+            />
+          </>
         )}
       </Modal>
     </div>

@@ -448,7 +448,7 @@ func (s *Store) SeedRBAC() error {
 	perms := [][2]string{
 		{"cluster", "read"}, {"cluster", "write"}, {"cluster", "delete"},
 		{"job", "read"}, {"job", "write"}, {"job", "stop"}, {"job", "purge"}, {"job", "scale"}, {"job", "dispatch"},
-		{"alloc", "read"}, {"alloc", "logs"}, {"alloc", "exec"}, {"alloc", "restart"}, {"alloc", "stop"},
+		{"alloc", "read"}, {"alloc", "logs"}, {"alloc", "exec"}, {"alloc", "restart"}, {"alloc", "stop"}, {"alloc", "write"},
 		{"node", "read"}, {"node", "drain"},
 		{"deploy", "read"}, {"deploy", "write"}, {"deploy", "promote"}, {"deploy", "pause"}, {"deploy", "fail"},
 		{"storage", "read"}, {"storage", "write"},
@@ -477,7 +477,7 @@ func (s *Store) SeedRBAC() error {
 	roles := map[string][]string{
 		"admin": {"cluster:read", "cluster:write", "cluster:delete", "admin:users", "admin:audit", "admin:*"},
 		"operator": {"cluster:read", "cluster:write", "job:read", "job:write", "job:stop", "job:purge", "job:scale", "job:dispatch",
-			"alloc:read", "alloc:logs", "alloc:exec", "alloc:restart", "alloc:stop",
+			"alloc:read", "alloc:logs", "alloc:exec", "alloc:restart", "alloc:stop", "alloc:write",
 			"node:read", "node:drain", "deploy:read", "deploy:write", "deploy:promote", "deploy:pause", "deploy:fail",
 			"storage:read", "storage:write", "acl:read", "acl:write", "var:read", "var:write",
 			"ns:read", "ns:write", "quota:read", "quota:write"},

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Popconfirm, Tabs, Tag, Typography, message } from 'antd'
-import { ReloadOutlined } from '@ant-design/icons'
+import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 
@@ -60,6 +60,22 @@ export default function OperatorPage() {
   })
   const autopilotEnabled = !!(autopilotConfig.data as { Enabled?: boolean } | undefined)?.Enabled
 
+  const snapshot = useMutation({
+    mutationFn: async () => {
+      const res = await api.proxyFetch(clusterId!, '/operator/snapshot?region=global')
+      if (!res.ok) throw new Error(`snapshot failed: HTTP ${res.status}`)
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `nomad-snapshot-${new Date().toISOString().replace(/[:.]/g, '-')}.snap`
+      a.click()
+      URL.revokeObjectURL(url)
+    },
+    onSuccess: () => message.success('snapshot downloaded'),
+    onError: (e) => message.error(e.message),
+  })
+
   const refresh = () => {
     ;[autopilotHealth, autopilotConfig, raftConfig, schedulerConfig, utilization, keyring, peers]
       .forEach((x) => x.refetch())
@@ -71,7 +87,20 @@ export default function OperatorPage() {
     <div className="page">
       <Card
         title="Operator"
-        extra={<Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>}
+        extra={
+          <span>
+            <Button
+              size="small"
+              icon={<DownloadOutlined />}
+              loading={snapshot.isPending}
+              onClick={() => snapshot.mutate()}
+              style={{ marginRight: 8 }}
+            >
+              Download Snapshot
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+          </span>
+        }
       >
         <Tabs
           items={[
