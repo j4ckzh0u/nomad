@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Tabs, Typography } from 'antd'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Card, Popconfirm, Tabs, Tag, Typography, message } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
@@ -28,6 +28,7 @@ function JsonCard({ title, data, isLoading, isError, error }: {
 
 export default function OperatorPage() {
   const clusterId = useAppStore((s) => s.clusterId)
+  const qc = useQueryClient()
 
   const q = (key: string, path: string) =>
     useQuery({
@@ -44,6 +45,20 @@ export default function OperatorPage() {
   const utilization = q('op-utilization', '/operator/utilization')
   const keyring = q('op-keyring', '/operator/keyring/keys')
   const peers = q('op-peers', '/status/peers')
+
+  const autopilot = useMutation({
+    mutationFn: (enabled: boolean) => {
+      const cfg = (autopilotConfig.data ?? {}) as Record<string, unknown>
+      return api.proxySend(clusterId!, '/operator/autopilot/configuration', 'POST', { ...cfg, Enabled: enabled })
+    },
+    onSuccess: (_d, enabled) => {
+      message.success(`autopilot ${enabled ? 'enabled' : 'disabled'}`)
+      qc.invalidateQueries({ queryKey: ['op-autopilot-config', clusterId] })
+      qc.invalidateQueries({ queryKey: ['op-autopilot-health', clusterId] })
+    },
+    onError: (e) => message.error(e.message),
+  })
+  const autopilotEnabled = !!(autopilotConfig.data as { Enabled?: boolean } | undefined)?.Enabled
 
   const refresh = () => {
     ;[autopilotHealth, autopilotConfig, raftConfig, schedulerConfig, utilization, keyring, peers]
@@ -65,6 +80,19 @@ export default function OperatorPage() {
               label: 'Autopilot',
               children: (
                 <>
+                  <div style={{ marginBottom: 12 }}>
+                    <Tag color={autopilotEnabled ? 'green' : 'default'}>
+                      autopilot {autopilotEnabled ? 'enabled' : 'disabled'}
+                    </Tag>
+                    <Popconfirm
+                      title={autopilotEnabled ? 'Disable autopilot?' : 'Enable autopilot?'}
+                      onConfirm={() => autopilot.mutate(!autopilotEnabled)}
+                    >
+                      <Button size="small" loading={autopilot.isPending}>
+                        {autopilotEnabled ? 'Disable' : 'Enable'}
+                      </Button>
+                    </Popconfirm>
+                  </div>
                   <JsonCard title="Health" {...autopilotHealth} />
                   <JsonCard title="Configuration" {...autopilotConfig} />
                 </>

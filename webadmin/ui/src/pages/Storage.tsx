@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Drawer, Table, Tabs } from 'antd'
-import { ReloadOutlined } from '@ant-design/icons'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Card, Drawer, Input, message, Modal, Popconfirm, Table, Tabs } from 'antd'
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
@@ -41,8 +41,11 @@ function fmtBytes(n?: number) {
 
 export default function StoragePage() {
   const clusterId = useAppStore((s) => s.clusterId)
+  const qc = useQueryClient()
   const [detail, setDetail] = useState<unknown>(null)
   const [detailTitle, setDetailTitle] = useState('')
+  const [regOpen, setRegOpen] = useState<'' | 'csi' | 'host'>('')
+  const [regJson, setRegJson] = useState('')
 
   const csi = useQuery({
     queryKey: ['volumes-csi', clusterId],
@@ -66,22 +69,64 @@ export default function StoragePage() {
   })
 
   const refresh = () => { csi.refetch(); host.refetch(); claims.refetch(); snapshots.refetch() }
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['volumes-csi', clusterId] })
+    qc.invalidateQueries({ queryKey: ['volumes-host', clusterId] })
+    qc.invalidateQueries({ queryKey: ['volumes-claims', clusterId] })
+    qc.invalidateQueries({ queryKey: ['volumes-snapshots', clusterId] })
+  }
+
+  const register = useMutation({
+    mutationFn: () => {
+      let body: unknown
+      try { body = JSON.parse(regJson) } catch { throw new Error('invalid JSON') }
+      const path = regOpen === 'host' ? '/volume/host/register' : '/volumes'
+      return api.proxySend(clusterId!, path, 'POST', body)
+    },
+    onSuccess: () => { message.success('volume registered'); setRegOpen(''); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
+
+  const deregister = useMutation({
+    mutationFn: ({ kind, id }: { kind: 'csi' | 'host'; id: string }) =>
+      api.proxySend(clusterId!, `/volume/${kind}/${encodeURIComponent(id)}`, 'DELETE'),
+    onSuccess: () => { message.success('volume deregistered'); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
+
   if (!clusterId) return <Card>Select a cluster first.</Card>
 
-  const volColumns = [
+  const volColumns = (kind: 'csi' | 'host') => [
     { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
     { title: 'Name', dataIndex: 'Name', render: (v?: string) => v || '-' },
     { title: 'Plugin', dataIndex: 'PluginID', render: (v?: string) => v || '-' },
     { title: 'Namespace', dataIndex: 'Namespace', render: (v?: string) => v || 'default' },
     { title: 'Min', render: (_: unknown, r: Volume) => fmtBytes(r.CapacityMinBytes) },
     { title: 'Max', render: (_: unknown, r: Volume) => fmtBytes(r.CapacityMaxBytes) },
+    {
+      title: '',
+      render: (_: unknown, r: Volume) => (
+        <Popconfirm
+          title={`Deregister volume ${r.ID}?`}
+          onConfirm={(e) => { e?.stopPropagation(); deregister.mutate({ kind, id: r.ID }) }}
+        >
+          <Button size="small" danger onClick={(e) => e.stopPropagation()}>Delete</Button>
+        </Popconfirm>
+      ),
+    },
   ]
 
   return (
     <div className="page">
       <Card
         title="Storage"
-        extra={<Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>}
+        extra={
+          <span>
+            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('csi'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "Type": "csi",\n  "PluginID": "",\n  "CapacityMinBytes": 0,\n  "CapacityMaxBytes": 0,\n  "Constraints": null,\n  "Secrets": {}\n}\n') }}>Register CSI</Button>{' '}
+            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('host'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "NodeID": "",\n  "Path": "",\n  "CapacityBytes": 0,\n  "Constraints": null\n}\n') }}>Register Host</Button>{' '}
+            <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+          </span>
+        }
       >
         <Tabs
           items={[
@@ -96,7 +141,7 @@ export default function StoragePage() {
                   dataSource={csi.data ?? []}
                   pagination={{ pageSize: 20 }}
                   onRow={(v) => ({ onClick: () => { setDetail(v); setDetailTitle('CSI Volume') }, style: { cursor: 'pointer' } })}
-                  columns={volColumns}
+                  columns={volColumns('csi')}
                 />
               ),
             },
@@ -111,7 +156,7 @@ export default function StoragePage() {
                   dataSource={host.data ?? []}
                   pagination={{ pageSize: 20 }}
                   onRow={(v) => ({ onClick: () => { setDetail(v); setDetailTitle('Host Volume') }, style: { cursor: 'pointer' } })}
-                  columns={volColumns}
+                  columns={volColumns('host')}
                 />
               ),
             },
@@ -152,6 +197,18 @@ export default function StoragePage() {
           {JSON.stringify(detail ?? {}, null, 2)}
         </pre>
       </Drawer>
+
+      <Modal
+        title={regOpen === 'host' ? 'Register Host Volume' : 'Register CSI Volume'}
+        open={regOpen !== ''}
+        onCancel={() => setRegOpen('')}
+        onOk={() => register.mutate()}
+        confirmLoading={register.isPending}
+        width={640}
+      >
+        <p>Volume JSON (see Nomad docs for schema):</p>
+        <Input.TextArea rows={14} value={regJson} onChange={(e) => setRegJson(e.target.value)} style={{ fontFamily: 'monospace' }} />
+      </Modal>
     </div>
   )
 }

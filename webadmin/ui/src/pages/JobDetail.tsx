@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import {
-  Button, Card, Descriptions, InputNumber, Modal, Popconfirm, Space, Tabs, Tag, Typography, message,
+  Button, Card, Descriptions, Input, InputNumber, Modal, Popconfirm, Space, Tabs, Tag, Typography, message,
 } from 'antd'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
@@ -24,6 +24,8 @@ export default function JobDetailPage() {
   const qc = useQueryClient()
   const [scaleOpen, setScaleOpen] = useState(false)
   const [scaleCount, setScaleCount] = useState(1)
+  const [dispatchOpen, setDispatchOpen] = useState(false)
+  const [dispatchMeta, setDispatchMeta] = useState('{}')
 
   const job = useQuery({
     queryKey: ['job', clusterId, id],
@@ -40,6 +42,16 @@ export default function JobDetailPage() {
     mutationFn: (purge: boolean) =>
       api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}?purge=${purge}`, 'DELETE'),
     onSuccess: () => { message.success('job deregistered'); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
+
+  const dispatch = useMutation({
+    mutationFn: () => {
+      let meta: Record<string, string> = {}
+      try { meta = JSON.parse(dispatchMeta || '{}') } catch { throw new Error('meta must be a JSON object') }
+      return api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}/dispatch`, 'PUT', { JobID: id, Meta: meta })
+    },
+    onSuccess: () => { message.success('job dispatched'); setDispatchOpen(false); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
@@ -68,6 +80,7 @@ export default function JobDetailPage() {
           <Space>
             <Link to={`/jobs/${encodeURIComponent(id)}/edit`}><Button>Edit</Button></Link>
             <Button onClick={() => setScaleOpen(true)}>Scale</Button>
+            <Button onClick={() => setDispatchOpen(true)}>Dispatch</Button>
             <Popconfirm
               title="Deregister this job? Running allocations will be stopped."
               onConfirm={() => deregister.mutate(false)}
@@ -122,6 +135,17 @@ export default function JobDetailPage() {
       >
         <p>New count for the job's task group(s):</p>
         <InputNumber min={0} value={scaleCount} onChange={(v) => setScaleCount(v ?? 0)} />
+      </Modal>
+
+      <Modal
+        title={`Dispatch ${id}`}
+        open={dispatchOpen}
+        onCancel={() => setDispatchOpen(false)}
+        onOk={() => dispatch.mutate()}
+        confirmLoading={dispatch.isPending}
+      >
+        <p>Dispatch a new instance of this (parameterized) job. Optional meta JSON object:</p>
+        <Input.TextArea rows={4} value={dispatchMeta} onChange={(e) => setDispatchMeta(e.target.value)} />
       </Modal>
     </div>
   )

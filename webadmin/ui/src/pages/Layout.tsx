@@ -3,6 +3,7 @@ import { Layout as AntLayout, Menu, Select, Avatar, Dropdown, Button, Space, Tag
 import {
   ApartmentOutlined,
   AuditOutlined,
+  BarChartOutlined,
   ClusterOutlined,
   DashboardOutlined,
   DeploymentUnitOutlined,
@@ -39,6 +40,7 @@ const items = [
   { key: '/acl', icon: <SafetyOutlined />, label: 'ACL' },
   { key: '/sentinel', icon: <ScheduleOutlined />, label: 'Sentinel' },
   { key: '/operator', icon: <SafetyOutlined />, label: 'Operator' },
+  { key: '/metrics', icon: <BarChartOutlined />, label: 'Metrics' },
   { key: '/clusters', icon: <DashboardOutlined />, label: 'Clusters' },
   { key: '/users', icon: <TeamOutlined />, label: 'Users' },
   { key: '/audit', icon: <AuditOutlined />, label: 'Audit' },
