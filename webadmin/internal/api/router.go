@@ -24,11 +24,11 @@ func (h *Handler) NewRouter() http.Handler {
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Post("/auth/login", h.login)
 		r.Post("/auth/logout", h.logout)
+		r.Get("/auth/me", h.me) // public: returns user:null when unauthenticated
 
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireAuth)
 
-			r.Get("/auth/me", h.me)
 			r.Get("/audit", auth.RequirePerm(h.Store, "admin", "audit")(http.HandlerFunc(h.listAudit)).ServeHTTP)
 
 			// User administration.
