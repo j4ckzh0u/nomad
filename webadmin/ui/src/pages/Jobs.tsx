@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Button, Card, Table, Tag } from 'antd'
+import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 
@@ -29,10 +30,18 @@ export default function JobsPage() {
   const data = jobs.data ?? []
   return (
     <div className="page">
-      <Card title="Jobs" loading={jobs.isLoading}>
+      <Card
+        title="Jobs"
+        extra={
+          <Link to="/jobs/new">
+            <Button type="primary" icon={<PlusOutlined />}>New Job</Button>
+          </Link>
+        }
+      >
         <Table<NomadJob>
           rowKey="ID"
           size="small"
+          loading={jobs.isLoading}
           dataSource={data}
           pagination={{ pageSize: 20 }}
           columns={[

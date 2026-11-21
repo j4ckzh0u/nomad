@@ -106,10 +106,10 @@ func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]any, 0, len(users))
 	for _, u := range users {
-		roles, _ := h.Store.UserRoleNames(u.ID)
+		assigns, _ := h.Store.UserRoleAssignments(u.ID)
 		out = append(out, map[string]any{
 			"id": u.ID, "username": u.Username, "display_name": u.DisplayName,
-			"status": u.Status, "created_at": u.CreatedAt, "roles": roles,
+			"status": u.Status, "created_at": u.CreatedAt, "role_assignments": assigns,
 		})
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -192,11 +192,18 @@ func (h *Handler) setUserRoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Roles []string `json:"roles"`
+		Roles     []string `json:"roles"`
+		ClusterID string   `json:"cluster_id"` // "" = global roles
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid body")
 		return
+	}
+	if req.ClusterID != "" {
+		if _, err := h.Store.GetCluster(req.ClusterID); err != nil {
+			writeErr(w, http.StatusBadRequest, "unknown cluster: "+req.ClusterID)
+			return
+		}
 	}
 	var rids []int64
 	for _, rn := range req.Roles {
@@ -207,11 +214,11 @@ func (h *Handler) setUserRoles(w http.ResponseWriter, r *http.Request) {
 		}
 		rids = append(rids, rid)
 	}
-	if err := h.Store.SetUserRoles(id, rids, ""); err != nil {
+	if err := h.Store.SetUserRoles(id, rids, req.ClusterID); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	h.Audit.Record(r, "", "user.roles", http.StatusOK, strings.Join(req.Roles, ","))
+	h.Audit.Record(r, req.ClusterID, "user.roles", http.StatusOK, req.ClusterID+":"+strings.Join(req.Roles, ","))
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 

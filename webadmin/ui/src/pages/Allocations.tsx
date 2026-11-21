@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
+import { Button, Card, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
@@ -21,6 +21,84 @@ interface Allocation {
 interface StreamFrame {
   Data?: string // base64
   File?: string
+}
+
+interface FileInfo {
+  Name: string
+  IsDir: boolean
+  Size: number
+  FileMode?: string
+  ModTime?: string
+}
+
+function FilesPanel({ clusterId, allocId }: { clusterId: string; allocId: string }) {
+  const [path, setPath] = useState('/alloc')
+  const [file, setFile] = useState<{ path: string; content: string } | null>(null)
+
+  const listing = useQuery({
+    queryKey: ['fs-ls', clusterId, allocId, path],
+    queryFn: () =>
+      api.proxy<FileInfo[]>(clusterId, `/client/fs/ls/${allocId}?path=${encodeURIComponent(path)}`),
+    retry: false,
+  })
+
+  const openFile = async (name: string) => {
+    const p = path === '/' ? `/${name}` : `${path}/${name}`
+    try {
+      const res = await api.proxyFetch(clusterId, `/client/fs/cat/${allocId}?path=${encodeURIComponent(p)}`)
+      const text = await res.text()
+      setFile({ path: p, content: res.ok ? text.slice(0, 200_000) : `error ${res.status}: ${text.slice(0, 300)}` })
+    } catch (e) {
+      setFile({ path: p, content: `fetch failed: ${e instanceof Error ? e.message : e}` })
+    }
+  }
+
+  const parent = path === '/' ? '/' : path.replace(/\/[^/]+$/, '') || '/'
+
+  return (
+    <div>
+      <Space style={{ marginBottom: 8 }}>
+        <Button size="small" onClick={() => { setPath(parent); setFile(null) }} disabled={path === '/'}>
+          Up
+        </Button>
+        <Typography.Text code>{path}</Typography.Text>
+        <Button size="small" onClick={() => listing.refetch()}>Refresh</Button>
+      </Space>
+      {file ? (
+        <div>
+          <Space style={{ marginBottom: 8 }}>
+            <Button size="small" onClick={() => setFile(null)}>← Back</Button>
+            <Typography.Text code>{file.path}</Typography.Text>
+          </Space>
+          <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto', maxHeight: 380, fontSize: 12, whiteSpace: 'pre-wrap' }}>
+            {file.content}
+          </pre>
+        </div>
+      ) : (
+        <Table<FileInfo>
+          rowKey="Name"
+          size="small"
+          loading={listing.isLoading}
+          dataSource={listing.data ?? []}
+          pagination={false}
+          onRow={(f) => ({
+            onClick: () => (f.IsDir ? (setPath(path === '/' ? `/${f.Name}` : `${path}/${f.Name}`), setFile(null)) : openFile(f.Name)),
+            style: { cursor: 'pointer' },
+          })}
+          columns={[
+            { title: 'Name', dataIndex: 'Name', render: (v: string, f) => (f.IsDir ? `📁 ${v}/` : v) },
+            { title: 'Size', dataIndex: 'Size', render: (v: number, f) => (f.IsDir ? '-' : v) },
+            { title: 'Mode', dataIndex: 'FileMode', render: (v?: string) => v || '-' },
+          ]}
+        />
+      )}
+      {listing.isError && (
+        <Typography.Text type="warning">
+          {listing.error instanceof Error ? listing.error.message : 'failed to list'}
+        </Typography.Text>
+      )}
+    </div>
+  )
 }
 
 function LogsPanel({ clusterId, allocId }: { clusterId: string; allocId: string }) {
@@ -198,7 +276,14 @@ export default function AllocationsPage() {
         width={860}
         destroyOnHidden
       >
-        {openAlloc && clusterId && <LogsPanel clusterId={clusterId} allocId={openAlloc.ID} />}
+        {openAlloc && clusterId && (
+          <Tabs
+            items={[
+              { key: 'logs', label: 'Logs', children: <LogsPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
+              { key: 'files', label: 'Files', children: <FilesPanel clusterId={clusterId} allocId={openAlloc.ID} /> },
+            ]}
+          />
+        )}
       </Modal>
     </div>
   )

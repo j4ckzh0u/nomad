@@ -26,6 +26,7 @@ const { Sider, Header, Content } = AntLayout
 const items = [
   { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
   { key: '/jobs', icon: <DeploymentUnitOutlined />, label: 'Jobs' },
+  { key: '/evaluations', icon: <ScheduleOutlined />, label: 'Evaluations' },
   { key: '/deployments', icon: <RetweetOutlined />, label: 'Deployments' },
   { key: '/allocations', icon: <FileTextOutlined />, label: 'Allocations' },
   { key: '/nodes', icon: <ClusterOutlined />, label: 'Nodes' },

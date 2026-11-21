@@ -81,8 +81,13 @@ export interface Role {
   description: string
 }
 
+export interface RoleAssignment {
+  role: string
+  cluster_id?: string
+}
+
 export interface UserWithRoles extends User {
-  roles: string[]
+  role_assignments: RoleAssignment[]
 }
 
 export const api = {
@@ -121,8 +126,11 @@ export const api = {
   deleteUser: (id: number) => request(`/api/v1/users/${id}`, { method: 'DELETE' }),
   setUserStatus: (id: number, status: 'active' | 'disabled') =>
     request(`/api/v1/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
-  setUserRoles: (id: number, roles: string[]) =>
-    request(`/api/v1/users/${id}/roles`, { method: 'PUT', body: JSON.stringify({ roles }) }),
+  setUserRoles: (id: number, roles: string[], clusterId = '') =>
+    request(`/api/v1/users/${id}/roles`, {
+      method: 'PUT',
+      body: JSON.stringify({ roles, cluster_id: clusterId }),
+    }),
   listRoles: () => request<Role[]>('/api/v1/roles'),
   listAudit: () => request<AuditEntry[]>('/api/v1/audit'),
 }

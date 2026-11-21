@@ -583,6 +583,32 @@ func (s *Store) UserRoleNames(userID int64) ([]string, error) {
 	return out, rows.Err()
 }
 
+// RoleAssignment is one user→role grant, optionally cluster-scoped.
+type RoleAssignment struct {
+	RoleName  string `json:"role"`
+	ClusterID string `json:"cluster_id,omitempty"`
+}
+
+// UserRoleAssignments returns all role grants for a user.
+func (s *Store) UserRoleAssignments(userID int64) ([]RoleAssignment, error) {
+	rows, err := s.db.Query(`SELECT r.name, COALESCE(ur.cluster_id,'') FROM user_roles ur
+		JOIN roles r ON r.id=ur.role_id
+		WHERE ur.user_id=? ORDER BY ur.cluster_id, r.name`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []RoleAssignment
+	for rows.Next() {
+		var a RoleAssignment
+		if err := rows.Scan(&a.RoleName, &a.ClusterID); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 // ---------- audit ----------
 
 // AddAudit appends an audit record.

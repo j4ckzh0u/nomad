@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   Button, Card, Descriptions, InputNumber, Modal, Popconfirm, Space, Tabs, Tag, Typography, message,
 } from 'antd'
@@ -66,6 +66,7 @@ export default function JobDetailPage() {
         }
         extra={
           <Space>
+            <Link to={`/jobs/${encodeURIComponent(id)}/edit`}><Button>Edit</Button></Link>
             <Button onClick={() => setScaleOpen(true)}>Scale</Button>
             <Popconfirm
               title="Deregister this job? Running allocations will be stopped."

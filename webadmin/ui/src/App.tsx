@@ -10,6 +10,8 @@ import DashboardPage from './pages/Dashboard'
 import ClustersPage from './pages/Clusters'
 import JobsPage from './pages/Jobs'
 import JobDetailPage from './pages/JobDetail'
+import JobEditPage from './pages/JobEdit'
+import EvaluationsPage from './pages/Evaluations'
 import AllocationsPage from './pages/Allocations'
 import NodesPage from './pages/Nodes'
 import UsersPage from './pages/Users'
@@ -63,7 +65,10 @@ export default function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/clusters" element={<ClustersPage />} />
         <Route path="/jobs" element={<JobsPage />} />
+        <Route path="/jobs/new" element={<JobEditPage />} />
         <Route path="/jobs/:id" element={<JobDetailPage />} />
+        <Route path="/jobs/:id/edit" element={<JobEditPage />} />
+        <Route path="/evaluations" element={<EvaluationsPage />} />
         <Route path="/allocations" element={<AllocationsPage />} />
         <Route path="/nodes" element={<NodesPage />} />
         <Route path="/users" element={<UsersPage />} />
