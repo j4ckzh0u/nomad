@@ -15,10 +15,7 @@ import (
 
 const httpTimeout = 30 * time.Second
 
-// HTTPClient returns a bare http.Client honoring the cluster's TLS settings.
-// The api.Config.HttpClient field expects a pre-configured TLS client, so this
-// is shared by ClientFor and the generic proxy.
-func HTTPClient(c *store.Cluster) (*http.Client, error) {
+func transport(c *store.Cluster) (*http.Transport, error) {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.TLSClientConfig = &tls.Config{}
 	if !c.VerifyTLS {
@@ -30,12 +27,22 @@ func HTTPClient(c *store.Cluster) (*http.Client, error) {
 		}
 		tr.TLSClientConfig.RootCAs = pool
 	}
-	return &http.Client{Transport: tr, Timeout: httpTimeout}, nil
+	return tr, nil
+}
+
+// HTTPClient returns a bare http.Client honoring the cluster's TLS settings.
+// timeout <= 0 means no overall deadline (used for streaming proxy requests).
+func HTTPClient(c *store.Cluster, timeout time.Duration) (*http.Client, error) {
+	tr, err := transport(c)
+	if err != nil {
+		return nil, err
+	}
+	return &http.Client{Transport: tr, Timeout: timeout}, nil
 }
 
 // ClientFor builds an api.Client for a registered cluster.
 func ClientFor(c *store.Cluster) (*api.Client, error) {
-	hc, err := HTTPClient(c)
+	hc, err := HTTPClient(c, httpTimeout)
 	if err != nil {
 		return nil, err
 	}

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Card, Table, Tag } from 'antd'
+import { Link } from 'react-router-dom'
+import { Button, Card, Table, Tag } from 'antd'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 
@@ -43,6 +44,14 @@ export default function JobsPage() {
               title: 'Status',
               dataIndex: 'Status',
               render: (s?: string) => <Tag color={s === 'running' ? 'green' : 'default'}>{s ?? '-'}</Tag>,
+            },
+            {
+              title: '',
+              render: (_, j) => (
+                <Link to={`/jobs/${encodeURIComponent(j.ID)}`}>
+                  <Button size="small" type="link">Detail</Button>
+                </Link>
+              ),
             },
           ]}
         />

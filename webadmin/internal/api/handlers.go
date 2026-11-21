@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -105,7 +106,11 @@ func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]any, 0, len(users))
 	for _, u := range users {
-		out = append(out, publicUser(u))
+		roles, _ := h.Store.UserRoleNames(u.ID)
+		out = append(out, map[string]any{
+			"id": u.ID, "username": u.Username, "display_name": u.DisplayName,
+			"status": u.Status, "created_at": u.CreatedAt, "roles": roles,
+		})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -138,6 +143,76 @@ func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
 	}
 	h.Audit.Record(r, "", "user.create", http.StatusOK, req.Username)
 	writeJSON(w, http.StatusCreated, publicUser(u))
+}
+
+func (h *Handler) deleteUser(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "uid"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	// Prevent deleting yourself.
+	if me := auth.UserFrom(r.Context()); me != nil && me.ID == id {
+		writeErr(w, http.StatusBadRequest, "cannot delete yourself")
+		return
+	}
+	if err := h.Store.DeleteUser(id); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	h.Audit.Record(r, "", "user.delete", http.StatusOK, chi.URLParam(r, "uid"))
+	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+func (h *Handler) setUserStatus(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "uid"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	var req struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || (req.Status != "active" && req.Status != "disabled") {
+		writeErr(w, http.StatusBadRequest, "status must be active or disabled")
+		return
+	}
+	if err := h.Store.SetUserStatus(id, req.Status); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	h.Audit.Record(r, "", "user.status", http.StatusOK, req.Status)
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (h *Handler) setUserRoles(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "uid"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid user id")
+		return
+	}
+	var req struct {
+		Roles []string `json:"roles"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	var rids []int64
+	for _, rn := range req.Roles {
+		rid, err := h.Store.RoleID(rn)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "unknown role: "+rn)
+			return
+		}
+		rids = append(rids, rid)
+	}
+	if err := h.Store.SetUserRoles(id, rids, ""); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	h.Audit.Record(r, "", "user.roles", http.StatusOK, strings.Join(req.Roles, ","))
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 // ---------- clusters ----------

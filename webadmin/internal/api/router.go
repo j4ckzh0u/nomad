@@ -34,6 +34,9 @@ func (h *Handler) NewRouter() http.Handler {
 			// User administration.
 			r.With(auth.RequirePerm(h.Store, "admin", "users")).Get("/users", h.listUsers)
 			r.With(auth.RequirePerm(h.Store, "admin", "users")).Post("/users", h.createUser)
+			r.With(auth.RequirePerm(h.Store, "admin", "users")).Delete("/users/{uid}", h.deleteUser)
+			r.With(auth.RequirePerm(h.Store, "admin", "users")).Put("/users/{uid}/status", h.setUserStatus)
+			r.With(auth.RequirePerm(h.Store, "admin", "users")).Put("/users/{uid}/roles", h.setUserRoles)
 
 			// Roles (read for all authenticated users).
 			r.Get("/roles", h.listRoles)
@@ -101,32 +104,53 @@ func permForPath(method, path string) (string, string) {
 	seg := strings.TrimPrefix(path, "/v1/")
 	head := strings.SplitN(seg, "/", 2)[0]
 	switch head {
-	case "jobs":
+	case "jobs", "job", "validate":
+		switch lastSeg(path) {
+		case "stop":
+			return "job", "stop"
+		case "scale":
+			return "job", "scale"
+		case "dispatch":
+			return "job", "dispatch"
+		}
 		return "job", action
-	case "allocations":
+	case "allocations", "allocation":
 		return "alloc", action
-	case "nodes":
+	case "client": // fs/logs, exec, gc — allocation-scoped operations
+		if strings.Contains(path, "/fs/logs") {
+			return "alloc", "logs"
+		}
+		return "alloc", action
+	case "nodes", "node":
 		if strings.Contains(path, "/drain") {
 			return "node", "drain"
 		}
 		return "node", action
-	case "deployments":
+	case "deployments", "deployment":
 		return "deploy", action
-	case "namespaces":
+	case "namespaces", "namespace":
 		return "ns", action
-	case "quotas":
+	case "quotas", "quota":
 		return "quota", action
-	case "variables":
+	case "vars", "var":
 		return "var", action
 	case "acl":
 		return "acl", action
-	case "volumes", "csi", "host_volumes", "snapshots":
+	case "volumes", "volume", "plugins":
 		return "storage", action
-	case "agent", "status", "operator", "sentinel", "system", "regions", "search":
-		return "cluster", action
 	default:
+		// agent, status, operator, sentinel, system, regions, search,
+		// metrics, queue, evaluations, services, event, scaling, etc.
 		return "cluster", action
 	}
+}
+
+func lastSeg(path string) string {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	if len(parts) == 0 {
+		return ""
+	}
+	return parts[len(parts)-1]
 }
 
 // clusterProxy reverse-proxies /proxy/v1/* to the cluster's Nomad HTTP API.
@@ -145,7 +169,9 @@ func (h *Handler) clusterProxy() http.Handler {
 			return
 		}
 
-		transportClient, err := nomad.HTTPClient(c)
+		// No client timeout: streaming endpoints (logs follow, exec, fs)
+		// are long-lived by design.
+		transportClient, err := nomad.HTTPClient(c, 0)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, "tls config: "+err.Error())
 			return

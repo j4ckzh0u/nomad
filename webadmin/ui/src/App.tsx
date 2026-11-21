@@ -9,6 +9,11 @@ import Layout from './pages/Layout'
 import DashboardPage from './pages/Dashboard'
 import ClustersPage from './pages/Clusters'
 import JobsPage from './pages/Jobs'
+import JobDetailPage from './pages/JobDetail'
+import AllocationsPage from './pages/Allocations'
+import NodesPage from './pages/Nodes'
+import UsersPage from './pages/Users'
+import AuditPage from './pages/Audit'
 
 export default function App() {
   const user = useAppStore((s) => s.user)
@@ -49,6 +54,11 @@ export default function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/clusters" element={<ClustersPage />} />
         <Route path="/jobs" element={<JobsPage />} />
+        <Route path="/jobs/:id" element={<JobDetailPage />} />
+        <Route path="/allocations" element={<AllocationsPage />} />
+        <Route path="/nodes" element={<NodesPage />} />
+        <Route path="/users" element={<UsersPage />} />
+        <Route path="/audit" element={<AuditPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -61,6 +61,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
+export interface AuditEntry {
+  id: number
+  user_id: number
+  username: string
+  cluster_id: string
+  action: string
+  method: string
+  path: string
+  status_code: number
+  detail: string
+  ip: string
+  created_at: number
+}
+
+export interface Role {
+  id: number
+  name: string
+  description: string
+}
+
+export interface UserWithRoles extends User {
+  roles: string[]
+}
+
 export const api = {
   login: (username: string, password: string) =>
     request<{ user: User }>('/api/v1/auth/login', {
@@ -82,11 +106,23 @@ export const api = {
   // Generic proxy to a cluster's Nomad API.
   proxy: <T = unknown>(clusterId: string, path: string) =>
     request<T>(`/api/v1/clusters/${clusterId}/proxy/v1${path}`),
+  // Raw fetch through the proxy — for streaming endpoints like alloc logs.
+  proxyFetch: (clusterId: string, path: string) =>
+    fetch(`/api/v1/clusters/${clusterId}/proxy/v1${path}`, { credentials: 'same-origin' }),
   proxySend: <T = unknown>(clusterId: string, path: string, method: string, body?: unknown) =>
     request<T>(`/api/v1/clusters/${clusterId}/proxy/v1${path}`, {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
 
-  listAudit: () => request<unknown[]>('/api/v1/audit'),
+  listUsers: () => request<UserWithRoles[]>('/api/v1/users'),
+  createUser: (u: { username: string; password: string; display_name?: string; roles?: string[] }) =>
+    request<User>('/api/v1/users', { method: 'POST', body: JSON.stringify(u) }),
+  deleteUser: (id: number) => request(`/api/v1/users/${id}`, { method: 'DELETE' }),
+  setUserStatus: (id: number, status: 'active' | 'disabled') =>
+    request(`/api/v1/users/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  setUserRoles: (id: number, roles: string[]) =>
+    request(`/api/v1/users/${id}/roles`, { method: 'PUT', body: JSON.stringify({ roles }) }),
+  listRoles: () => request<Role[]>('/api/v1/roles'),
+  listAudit: () => request<AuditEntry[]>('/api/v1/audit'),
 }

@@ -1,10 +1,13 @@
 import { useEffect } from 'react'
 import { Layout as AntLayout, Menu, Select, Avatar, Dropdown, Button, Space, Tag } from 'antd'
 import {
-  DashboardOutlined,
+  AuditOutlined,
   ClusterOutlined,
+  DashboardOutlined,
   DeploymentUnitOutlined,
+  FileTextOutlined,
   LogoutOutlined,
+  TeamOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -16,8 +19,12 @@ const { Sider, Header, Content } = AntLayout
 
 const items = [
   { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
-  { key: '/clusters', icon: <ClusterOutlined />, label: 'Clusters' },
   { key: '/jobs', icon: <DeploymentUnitOutlined />, label: 'Jobs' },
+  { key: '/allocations', icon: <FileTextOutlined />, label: 'Allocations' },
+  { key: '/nodes', icon: <ClusterOutlined />, label: 'Nodes' },
+  { key: '/clusters', icon: <DashboardOutlined />, label: 'Clusters' },
+  { key: '/users', icon: <TeamOutlined />, label: 'Users' },
+  { key: '/audit', icon: <AuditOutlined />, label: 'Audit' },
 ]
 
 export default function Layout() {

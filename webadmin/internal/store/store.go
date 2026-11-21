@@ -197,6 +197,30 @@ func (s *Store) UpdateUserPassword(id int64, hash string) error {
 	return err
 }
 
+// SetUserStatus enables/disables a user and kills sessions when disabling.
+func (s *Store) SetUserStatus(id int64, status string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE users SET status=? WHERE id=?`, status, id); err != nil {
+		return err
+	}
+	if status != "active" {
+		if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id=?`, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// DeleteUser removes a user (sessions and role grants cascade).
+func (s *Store) DeleteUser(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM users WHERE id=?`, id)
+	return err
+}
+
 // SetUserRoles replaces a user's role assignments. clusterID may be "" for global.
 func (s *Store) SetUserRoles(userID int64, roleIDs []int64, clusterID string) error {
 	tx, err := s.db.Begin()
@@ -537,6 +561,26 @@ func (s *Store) AssignRoleToUser(userID, roleID int64, clusterID string) error {
 			SELECT 1 FROM user_roles WHERE user_id=? AND role_id=? AND cluster_id=?)`,
 		userID, roleID, clusterID, userID, roleID, clusterID)
 	return err
+}
+
+// UserRoleNames returns global role names assigned to a user.
+func (s *Store) UserRoleNames(userID int64) ([]string, error) {
+	rows, err := s.db.Query(`SELECT r.name FROM user_roles ur
+		JOIN roles r ON r.id=ur.role_id
+		WHERE ur.user_id=? AND ur.cluster_id IS NULL ORDER BY r.name`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
 }
 
 // ---------- audit ----------
