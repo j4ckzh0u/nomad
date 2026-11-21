@@ -1,14 +1,20 @@
 import { useEffect } from 'react'
 import { Layout as AntLayout, Menu, Select, Avatar, Dropdown, Button, Space, Tag } from 'antd'
 import {
+  ApartmentOutlined,
   AuditOutlined,
   ClusterOutlined,
   DashboardOutlined,
   DeploymentUnitOutlined,
   FileTextOutlined,
   LogoutOutlined,
+  RetweetOutlined,
+  SafetyOutlined,
+  ScheduleOutlined,
+  SwapOutlined,
   TeamOutlined,
   UserOutlined,
+  DatabaseOutlined,
 } from '@ant-design/icons'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -20,8 +26,17 @@ const { Sider, Header, Content } = AntLayout
 const items = [
   { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
   { key: '/jobs', icon: <DeploymentUnitOutlined />, label: 'Jobs' },
+  { key: '/deployments', icon: <RetweetOutlined />, label: 'Deployments' },
   { key: '/allocations', icon: <FileTextOutlined />, label: 'Allocations' },
   { key: '/nodes', icon: <ClusterOutlined />, label: 'Nodes' },
+  { key: '/namespaces', icon: <ApartmentOutlined />, label: 'Namespaces' },
+  { key: '/node-pools', icon: <ClusterOutlined />, label: 'Node Pools' },
+  { key: '/quotas', icon: <SafetyOutlined />, label: 'Quotas' },
+  { key: '/variables', icon: <DatabaseOutlined />, label: 'Variables' },
+  { key: '/storage', icon: <SwapOutlined />, label: 'Storage' },
+  { key: '/services', icon: <RetweetOutlined />, label: 'Services' },
+  { key: '/acl', icon: <SafetyOutlined />, label: 'ACL' },
+  { key: '/sentinel', icon: <ScheduleOutlined />, label: 'Sentinel' },
   { key: '/clusters', icon: <DashboardOutlined />, label: 'Clusters' },
   { key: '/users', icon: <TeamOutlined />, label: 'Users' },
   { key: '/audit', icon: <AuditOutlined />, label: 'Audit' },

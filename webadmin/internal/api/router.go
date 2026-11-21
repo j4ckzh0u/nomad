@@ -115,6 +115,9 @@ func permForPath(method, path string) (string, string) {
 		}
 		return "job", action
 	case "allocations", "allocation":
+		if lastSeg(path) == "stop" {
+			return "alloc", "stop"
+		}
 		return "alloc", action
 	case "client": // fs/logs, exec, gc — allocation-scoped operations
 		if strings.Contains(path, "/fs/logs") {
@@ -127,6 +130,16 @@ func permForPath(method, path string) (string, string) {
 		}
 		return "node", action
 	case "deployments", "deployment":
+		switch lastSeg(path) {
+		case "promote":
+			return "deploy", "promote"
+		case "pause":
+			return "deploy", "pause"
+		case "fail":
+			return "deploy", "fail"
+		case "unblock":
+			return "deploy", "write"
+		}
 		return "deploy", action
 	case "namespaces", "namespace":
 		return "ns", action

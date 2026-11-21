@@ -14,6 +14,15 @@ import AllocationsPage from './pages/Allocations'
 import NodesPage from './pages/Nodes'
 import UsersPage from './pages/Users'
 import AuditPage from './pages/Audit'
+import NamespacesPage from './pages/Namespaces'
+import NodePoolsPage from './pages/NodePools'
+import QuotasPage from './pages/Quotas'
+import VariablesPage from './pages/Variables'
+import ACLPage from './pages/ACL'
+import SentinelPage from './pages/Sentinel'
+import StoragePage from './pages/Storage'
+import ServicesPage from './pages/Services'
+import DeploymentsPage from './pages/Deployments'
 
 export default function App() {
   const user = useAppStore((s) => s.user)
@@ -59,6 +68,15 @@ export default function App() {
         <Route path="/nodes" element={<NodesPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/audit" element={<AuditPage />} />
+        <Route path="/namespaces" element={<NamespacesPage />} />
+        <Route path="/node-pools" element={<NodePoolsPage />} />
+        <Route path="/quotas" element={<QuotasPage />} />
+        <Route path="/variables" element={<VariablesPage />} />
+        <Route path="/acl" element={<ACLPage />} />
+        <Route path="/sentinel" element={<SentinelPage />} />
+        <Route path="/storage" element={<StoragePage />} />
+        <Route path="/services" element={<ServicesPage />} />
+        <Route path="/deployments" element={<DeploymentsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

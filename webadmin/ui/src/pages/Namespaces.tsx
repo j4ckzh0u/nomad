@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Card, Form, Input, Modal, Popconfirm, Space, Table, message } from 'antd'
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { api } from '../api/client'
+import { useAppStore } from '../store'
+
+interface Namespace {
+  Name: string
+  Description?: string
+  Quota?: string
+  CreateIndex?: number
+}
+
+export default function NamespacesPage() {
+  const clusterId = useAppStore((s) => s.clusterId)
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [form] = Form.useForm()
+
+  const nss = useQuery({
+    queryKey: ['namespaces', clusterId],
+    queryFn: () => api.proxy<Namespace[]>(clusterId!, '/namespaces'),
+    enabled: !!clusterId,
+  })
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['namespaces', clusterId] })
+
+  const create = useMutation({
+    mutationFn: (v: { Name: string; Description?: string }) =>
+      api.proxySend(clusterId!, '/namespace', 'PUT', v),
+    onSuccess: () => { message.success('namespace created'); setOpen(false); form.resetFields(); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
+  const remove = useMutation({
+    mutationFn: (name: string) => api.proxySend(clusterId!, `/namespace/${encodeURIComponent(name)}`, 'DELETE'),
+    onSuccess: () => { message.success('namespace deleted'); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
+
+  if (!clusterId) return <Card>Select a cluster first.</Card>
+
+  return (
+    <div className="page">
+      <Card
+        title="Namespaces"
+        extra={
+          <Space>
+            <Button icon={<ReloadOutlined />} onClick={invalidate}>Refresh</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Create</Button>
+          </Space>
+        }
+      >
+        <Table<Namespace>
+          rowKey="Name"
+          size="small"
+          loading={nss.isLoading}
+          dataSource={nss.data ?? []}
+          pagination={false}
+          columns={[
+            { title: 'Name', dataIndex: 'Name' },
+            { title: 'Description', dataIndex: 'Description', render: (v) => v || '-' },
+            { title: 'Quota', dataIndex: 'Quota', render: (v) => v || '-' },
+            {
+              title: 'Actions',
+              render: (_, n) =>
+                n.Name === 'default' || n.Name === 'prod' ? null : (
+                  <Popconfirm title={`Delete namespace ${n.Name}?`} onConfirm={() => remove.mutate(n.Name)}>
+                    <Button size="small" danger>Delete</Button>
+                  </Popconfirm>
+                ),
+            },
+          ]}
+        />
+      </Card>
+      <Modal title="Create Namespace" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
+        <Form form={form} layout="vertical" onFinish={(v) => create.mutate({ Name: v.Name, Description: v.Description })}>
+          <Form.Item name="Name" label="Name" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="Description" label="Description"><Input /></Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  )
+}
