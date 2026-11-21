@@ -87,6 +87,13 @@ export default function StoragePage() {
     onError: (e) => message.error(e.message),
   })
 
+  const csiOp = useMutation({
+    mutationFn: ({ id, op }: { id: string; op: 'create' | 'delete' | 'detach' }) =>
+      api.proxySend(clusterId!, `/volume/csi/${encodeURIComponent(id)}/${op}`, op === 'create' ? 'PUT' : 'DELETE'),
+    onSuccess: (_d, v) => { message.success(`volume ${v.op} requested`); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
+
   const deregister = useMutation({
     mutationFn: ({ kind, id }: { kind: 'csi' | 'host'; id: string }) =>
       api.proxySend(clusterId!, `/volume/${kind}/${encodeURIComponent(id)}`, 'DELETE'),
@@ -106,12 +113,24 @@ export default function StoragePage() {
     {
       title: '',
       render: (_: unknown, r: Volume) => (
-        <Popconfirm
-          title={`Deregister volume ${r.ID}?`}
-          onConfirm={(e) => { e?.stopPropagation(); deregister.mutate({ kind, id: r.ID }) }}
-        >
-          <Button size="small" danger onClick={(e) => e.stopPropagation()}>Delete</Button>
-        </Popconfirm>
+        <span onClick={(e) => e.stopPropagation()}>
+          {kind === 'csi' && (
+            <>
+              <Popconfirm title={`Create volume ${r.ID} on the CSI plugin?`} onConfirm={() => csiOp.mutate({ id: r.ID, op: 'create' })}>
+                <Button size="small" style={{ marginRight: 4 }}>Create</Button>
+              </Popconfirm>
+              <Popconfirm title={`Delete volume ${r.ID} data? Irreversible.`} onConfirm={() => csiOp.mutate({ id: r.ID, op: 'delete' })}>
+                <Button size="small" danger style={{ marginRight: 4 }}>Wipe</Button>
+              </Popconfirm>
+            </>
+          )}
+          <Popconfirm
+            title={`Deregister volume ${r.ID}?`}
+            onConfirm={() => deregister.mutate({ kind, id: r.ID })}
+          >
+            <Button size="small" danger>Delete</Button>
+          </Popconfirm>
+        </span>
       ),
     },
   ]
