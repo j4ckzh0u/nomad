@@ -8,6 +8,7 @@ import {
   DashboardOutlined,
   DeploymentUnitOutlined,
   FileTextOutlined,
+  GlobalOutlined,
   LogoutOutlined,
   RetweetOutlined,
   SafetyCertificateOutlined,
@@ -22,36 +23,15 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n, Lang } from '../i18n'
 
 const { Sider, Header, Content } = AntLayout
-
-const items = [
-  { key: '/', icon: <DashboardOutlined />, label: 'Dashboard' },
-  { key: '/jobs', icon: <DeploymentUnitOutlined />, label: 'Jobs' },
-  { key: '/evaluations', icon: <ScheduleOutlined />, label: 'Evaluations' },
-  { key: '/deployments', icon: <RetweetOutlined />, label: 'Deployments' },
-  { key: '/allocations', icon: <FileTextOutlined />, label: 'Allocations' },
-  { key: '/nodes', icon: <ClusterOutlined />, label: 'Nodes' },
-  { key: '/namespaces', icon: <ApartmentOutlined />, label: 'Namespaces' },
-  { key: '/node-pools', icon: <ClusterOutlined />, label: 'Node Pools' },
-  { key: '/quotas', icon: <SafetyOutlined />, label: 'Quotas' },
-  { key: '/variables', icon: <DatabaseOutlined />, label: 'Variables' },
-  { key: '/storage', icon: <SwapOutlined />, label: 'Storage' },
-  { key: '/services', icon: <RetweetOutlined />, label: 'Services' },
-  { key: '/acl', icon: <SafetyOutlined />, label: 'ACL' },
-  { key: '/sentinel', icon: <ScheduleOutlined />, label: 'Sentinel' },
-  { key: '/operator', icon: <SafetyOutlined />, label: 'Operator' },
-  { key: '/metrics', icon: <BarChartOutlined />, label: 'Metrics' },
-  { key: '/clusters', icon: <DashboardOutlined />, label: 'Clusters' },
-  { key: '/users', icon: <TeamOutlined />, label: 'Users' },
-  { key: '/sso', icon: <SafetyCertificateOutlined />, label: 'SSO' },
-  { key: '/audit', icon: <AuditOutlined />, label: 'Audit' },
-]
 
 export default function Layout() {
   const nav = useNavigate()
   const loc = useLocation()
   const { user, setUser, clusterId, setClusterId } = useAppStore()
+  const { lang, setLang, t } = useI18n()
 
   const clusters = useQuery({ queryKey: ['clusters'], queryFn: api.listClusters, refetchInterval: 30_000 })
   const list = clusters.data ?? []
@@ -69,9 +49,68 @@ export default function Layout() {
     nav('/login')
   }
 
+  const mi = (key: string, icon: React.ReactNode, labelKey: Parameters<typeof t>[0]) => ({
+    key, icon, label: t(labelKey),
+  })
+
+  const items = [
+    {
+      key: 'g-overview', type: 'group' as const, label: t('menu.group.overview'),
+      children: [mi('/', <DashboardOutlined />, 'menu.dashboard')],
+    },
+    {
+      key: 'g-workloads', type: 'group' as const, label: t('menu.group.workloads'),
+      children: [
+        mi('/jobs', <DeploymentUnitOutlined />, 'menu.jobs'),
+        mi('/deployments', <RetweetOutlined />, 'menu.deployments'),
+        mi('/allocations', <FileTextOutlined />, 'menu.allocations'),
+        mi('/evaluations', <ScheduleOutlined />, 'menu.evaluations'),
+      ],
+    },
+    {
+      key: 'g-infra', type: 'group' as const, label: t('menu.group.infrastructure'),
+      children: [
+        mi('/nodes', <ClusterOutlined />, 'menu.nodes'),
+        mi('/namespaces', <ApartmentOutlined />, 'menu.namespaces'),
+        mi('/node-pools', <ClusterOutlined />, 'menu.nodePools'),
+        mi('/quotas', <SafetyOutlined />, 'menu.quotas'),
+        mi('/variables', <DatabaseOutlined />, 'menu.variables'),
+        mi('/storage', <SwapOutlined />, 'menu.storage'),
+        mi('/services', <RetweetOutlined />, 'menu.services'),
+      ],
+    },
+    {
+      key: 'g-ops', type: 'group' as const, label: t('menu.group.operations'),
+      children: [
+        mi('/operator', <SafetyOutlined />, 'menu.operator'),
+        mi('/metrics', <BarChartOutlined />, 'menu.metrics'),
+      ],
+    },
+    {
+      key: 'g-access', type: 'group' as const, label: t('menu.group.access'),
+      children: [
+        mi('/users', <TeamOutlined />, 'menu.users'),
+        mi('/sso', <SafetyCertificateOutlined />, 'menu.sso'),
+        mi('/acl', <SafetyOutlined />, 'menu.acl'),
+        mi('/sentinel', <ScheduleOutlined />, 'menu.sentinel'),
+      ],
+    },
+    {
+      key: 'g-system', type: 'group' as const, label: t('menu.group.system'),
+      children: [
+        mi('/clusters', <DashboardOutlined />, 'menu.clusters'),
+        mi('/audit', <AuditOutlined />, 'menu.audit'),
+      ],
+    },
+  ]
+
   return (
-    <AntLayout style={{ minHeight: '100vh' }}>
-      <Sider theme="dark" width={200}>
+    <AntLayout style={{ height: '100vh', overflow: 'hidden' }}>
+      <Sider
+        theme="dark"
+        width={200}
+        style={{ height: '100vh', overflowY: 'auto', overflowX: 'hidden' }}
+      >
         <div style={{ color: '#fff', padding: '16px', fontWeight: 600 }}>Nomad Webadmin</div>
         <Menu
           theme="dark"
@@ -81,10 +120,10 @@ export default function Layout() {
           onClick={({ key }) => nav(key)}
         />
       </Sider>
-      <AntLayout>
-        <Header style={{ background: '#fff', padding: '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <AntLayout style={{ overflow: 'hidden' }}>
+        <Header style={{ background: '#fff', padding: '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <Space>
-            <span>Cluster:</span>
+            <span>{t('header.cluster')}</span>
             <Select
               style={{ minWidth: 220 }}
               value={clusterId ?? undefined}
@@ -101,22 +140,34 @@ export default function Layout() {
                   </span>
                 ),
               }))}
-              placeholder="Select cluster"
+              placeholder={t('header.selectCluster')}
             />
           </Space>
           <Space>
+            <Select
+              size="small"
+              variant="borderless"
+              value={lang}
+              onChange={(v: Lang) => setLang(v)}
+              style={{ width: 90 }}
+              suffixIcon={<GlobalOutlined />}
+              options={[
+                { value: 'en', label: 'English' },
+                { value: 'zh', label: '中文' },
+              ]}
+            />
             <Avatar size="small" icon={<UserOutlined />} />
             <span>{user?.display_name || user?.username}</span>
             <Dropdown
               menu={{
-                items: [{ key: 'logout', icon: <LogoutOutlined />, label: 'Sign out', onClick: logout }],
+                items: [{ key: 'logout', icon: <LogoutOutlined />, label: t('header.signOut'), onClick: logout }],
               }}
             >
               <Button type="text" icon={<LogoutOutlined />} />
             </Dropdown>
           </Space>
         </Header>
-        <Content style={{ margin: 16 }}>
+        <Content style={{ margin: 16, flex: 1, overflowY: 'auto' }}>
           <Outlet />
         </Content>
       </AntLayout>

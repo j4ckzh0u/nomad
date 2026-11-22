@@ -5,6 +5,7 @@ import { LockOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-desi
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false)
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const nav = useNavigate()
   const [params] = useSearchParams()
   const ssoError = params.get('sso_error')
+  const { t } = useI18n()
 
   const oidc = useQuery({
     queryKey: ['oidc-enabled'],
@@ -45,31 +47,31 @@ export default function LoginPage() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f2f5' }}>
       <Card style={{ width: 380 }}>
-        <h2 style={{ textAlign: 'center', marginTop: 0 }}>Nomad Webadmin</h2>
+        <h2 style={{ textAlign: 'center', marginTop: 0 }}>{t('login.title')}</h2>
         {ssoError && (
-          <Alert type="error" showIcon message="SSO login failed" description={ssoError} style={{ marginBottom: 16 }} />
+          <Alert type="error" showIcon message={t('login.ssoFailed')} description={ssoError} style={{ marginBottom: 16 }} />
         )}
         <Form onFinish={onFinish} size="large">
-          <Form.Item name="username" rules={[{ required: true, message: 'username required' }]}>
-            <Input prefix={<UserOutlined />} placeholder="Username" autoFocus />
+          <Form.Item name="username" rules={[{ required: true, message: t('login.username') }]}>
+            <Input prefix={<UserOutlined />} placeholder={t('login.username')} autoFocus />
           </Form.Item>
-          <Form.Item name="password" rules={[{ required: true, message: 'password required' }]}>
-            <Input.Password prefix={<LockOutlined />} placeholder="Password" />
+          <Form.Item name="password" rules={[{ required: true, message: t('login.password') }]}>
+            <Input.Password prefix={<LockOutlined />} placeholder={t('login.password')} />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={loading}>
-            Sign in
+            {t('login.signIn')}
           </Button>
         </Form>
         {oidc.data?.enabled && (
           <>
-            <Divider plain>or</Divider>
+            <Divider plain>{t('login.or')}</Divider>
             <Button
               block
               size="large"
               icon={<SafetyCertificateOutlined />}
               onClick={() => { window.location.href = '/api/v1/auth/oidc/login' }}
             >
-              Sign in with SSO
+              {t('login.sso')}
             </Button>
           </>
         )}

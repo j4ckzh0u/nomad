@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ConfigProvider } from 'antd'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { I18nProvider } from './i18n'
 import './index.css'
 
 const queryClient = new QueryClient({
@@ -15,7 +16,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ConfigProvider theme={{ token: { colorPrimary: '#1677ff' } }}>
         <BrowserRouter>
-          <App />
+          <I18nProvider>
+            <App />
+          </I18nProvider>
         </BrowserRouter>
       </ConfigProvider>
     </QueryClientProvider>
