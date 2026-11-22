@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Select, Space, Table, Typography } from 'antd'
 import { api } from '../api/client'
+import { useI18n } from '../i18n'
 
 interface StreamFrame {
   Data?: string // base64
@@ -17,6 +18,7 @@ interface FileInfo {
 }
 
 export function FilesPanel({ clusterId, allocId }: { clusterId: string; allocId: string }) {
+  const { t } = useI18n()
   const [path, setPath] = useState('/alloc')
   const [file, setFile] = useState<{ path: string; content: string } | null>(null)
 
@@ -44,15 +46,15 @@ export function FilesPanel({ clusterId, allocId }: { clusterId: string; allocId:
     <div>
       <Space style={{ marginBottom: 8 }}>
         <Button size="small" onClick={() => { setPath(parent); setFile(null) }} disabled={path === '/'}>
-          Up
+          {t('files.up')}
         </Button>
         <Typography.Text code>{path}</Typography.Text>
-        <Button size="small" onClick={() => listing.refetch()}>Refresh</Button>
+        <Button size="small" onClick={() => listing.refetch()}>{t('files.refresh')}</Button>
       </Space>
       {file ? (
         <div>
           <Space style={{ marginBottom: 8 }}>
-            <Button size="small" onClick={() => setFile(null)}>← Back</Button>
+            <Button size="small" onClick={() => setFile(null)}>← {t('files.back')}</Button>
             <Typography.Text code>{file.path}</Typography.Text>
           </Space>
           <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto', maxHeight: 380, fontSize: 12, whiteSpace: 'pre-wrap' }}>
@@ -71,9 +73,9 @@ export function FilesPanel({ clusterId, allocId }: { clusterId: string; allocId:
             style: { cursor: 'pointer' },
           })}
           columns={[
-            { title: 'Name', dataIndex: 'Name', render: (v: string, f) => (f.IsDir ? `📁 ${v}/` : v) },
-            { title: 'Size', dataIndex: 'Size', render: (v: number, f) => (f.IsDir ? '-' : v) },
-            { title: 'Mode', dataIndex: 'FileMode', render: (v?: string) => v || '-' },
+            { title: t('files.name'), dataIndex: 'Name', render: (v: string, f) => (f.IsDir ? `📁 ${v}/` : v) },
+            { title: t('files.size'), dataIndex: 'Size', render: (v: number, f) => (f.IsDir ? '-' : v) },
+            { title: t('files.mode'), dataIndex: 'FileMode', render: (v?: string) => v || '-' },
           ]}
         />
       )}
@@ -87,6 +89,7 @@ export function FilesPanel({ clusterId, allocId }: { clusterId: string; allocId:
 }
 
 export function LogsPanel({ clusterId, allocId }: { clusterId: string; allocId: string }) {
+  const { t } = useI18n()
   const alloc = useQuery({
     queryKey: ['alloc', clusterId, allocId],
     queryFn: () => api.proxy<{ JobID: string }>(clusterId, `/allocation/${allocId}`),
@@ -161,16 +164,16 @@ export function LogsPanel({ clusterId, allocId }: { clusterId: string; allocId: 
           onChange={setTask}
           loading={job.isLoading}
           options={tasks.map((t) => ({ value: t, label: t }))}
-          placeholder="task"
+          placeholder={t('logs.task')}
         />
         <Select
           style={{ width: 110 }}
           value={logType}
           onChange={(v) => setLogType(v)}
-          options={[{ value: 'stdout', label: 'stdout' }, { value: 'stderr', label: 'stderr' }]}
+          options={[{ value: 'stdout', label: t('logs.stdout') }, { value: 'stderr', label: t('logs.stderr') }]}
         />
         <Button type="primary" onClick={load} loading={loading} disabled={!effectiveTask}>
-          Load logs
+          {t('logs.load')}
         </Button>
       </Space>
       <pre
@@ -180,7 +183,7 @@ export function LogsPanel({ clusterId, allocId }: { clusterId: string; allocId: 
           margin: 0, minHeight: 80,
         }}
       >
-        {lines.join('') || 'Click "Load logs" to fetch (last portion).'}
+        {lines.join('') || t('logs.clickLoad')}
       </pre>
     </Space>
   )

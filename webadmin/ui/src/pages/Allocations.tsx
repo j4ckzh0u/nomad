@@ -4,6 +4,7 @@ import { Button, Card, Input, message, Modal, Popconfirm, Space, Table, Tag, Typ
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 import AllocServiceView from '../components/AllocServiceView'
 
 function fmtTime(nsOrSec: number) {
@@ -27,6 +28,7 @@ interface Allocation {
 }
 
 export default function AllocationsPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [jobFilter, setJobFilter] = useState('')
@@ -52,7 +54,7 @@ export default function AllocationsPage() {
     onError: (e) => message.error(e.message),
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('dash.selectCluster')}</Card>
 
   const statusColor = (s: string) =>
     s === 'running' ? 'green' : s === 'pending' || s === 'starting' ? 'orange' : s === 'complete' ? 'blue' : 'red'
@@ -60,16 +62,16 @@ export default function AllocationsPage() {
   return (
     <div className="page">
       <Card
-        title="Allocations"
+        title={t('alloc.title')}
         extra={
           <Space>
             <Input
-              placeholder="filter by job ID"
+              placeholder={t('alloc.filterJob')}
               allowClear
               style={{ width: 220 }}
               onChange={(e) => setJobFilter(e.target.value)}
             />
-            <Button icon={<ReloadOutlined />} onClick={() => allocs.refetch()} />
+            <Button icon={<ReloadOutlined />} onClick={() => allocs.refetch()}>{t('files.refresh')}</Button>
           </Space>
         }
       >
@@ -81,30 +83,30 @@ export default function AllocationsPage() {
           pagination={{ pageSize: 20 }}
           onRow={(a) => ({ onClick: () => setOpenAlloc(a), style: { cursor: 'pointer' } })}
           columns={[
-            { title: 'Alloc ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-            { title: 'Job', dataIndex: 'JobID' },
-            { title: 'Task Group', dataIndex: 'TaskGroup' },
-            { title: 'Node', render: (_, a) => a.NodeName || a.NodeID.slice(0, 8) },
+            { title: t('col.id'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+            { title: t('svc.job'), dataIndex: 'JobID' },
+            { title: t('svc.taskGroup'), dataIndex: 'TaskGroup' },
+            { title: t('col.node'), render: (_, a) => a.NodeName || a.NodeID.slice(0, 8) },
             {
-              title: 'Client',
+              title: t('svc.status'),
               dataIndex: 'ClientStatus',
               render: (s: string) => <Tag color={statusColor(s)}>{s}</Tag>,
             },
-            { title: 'Desired', dataIndex: 'DesiredStatus' },
+            { title: t('svc.desired'), dataIndex: 'DesiredStatus' },
             {
-              title: 'Created',
+              title: t('col.created'),
               dataIndex: 'CreateTime',
               render: (t: number) => fmtTime(t),
             },
           ]}
         />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          Click a row to open the service view (status, endpoints, logs, files, exec).
+          {t('alloc.hint')}
         </Typography.Text>
       </Card>
 
       <Modal
-        title={openAlloc ? `Alloc ${openAlloc.JobID} / ${openAlloc.ID.slice(0, 8)}` : ''}
+        title={openAlloc ? `${t('alloc.instance')} ${openAlloc.JobID} / ${openAlloc.ID.slice(0, 8)}` : ''}
         open={!!openAlloc}
         onCancel={() => setOpenAlloc(null)}
         footer={null}
@@ -115,11 +117,11 @@ export default function AllocationsPage() {
           <>
             <Space style={{ marginBottom: 8 }}>
               <Tag>{openAlloc.ClientStatus}</Tag>
-              <Popconfirm title="Stop this allocation?" onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'stop' })}>
-                <Button size="small" danger disabled={openAlloc.ClientStatus !== 'running'}>Stop</Button>
+              <Popconfirm title={t('alloc.stopQ')} onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'stop' })}>
+                <Button size="small" danger disabled={openAlloc.ClientStatus !== 'running'}>{t('alloc.stop')}</Button>
               </Popconfirm>
-              <Popconfirm title="Restart tasks in this allocation?" onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'restart' })}>
-                <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}>Restart</Button>
+              <Popconfirm title={t('alloc.restartQ')} onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'restart' })}>
+                <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}>{t('alloc.restart')}</Button>
               </Popconfirm>
             </Space>
             <AllocServiceView clusterId={clusterId} allocId={openAlloc.ID} />

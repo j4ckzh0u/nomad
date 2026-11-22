@@ -4,6 +4,7 @@ import { Button, Card, InputNumber, Popconfirm, Space, Table, Tag, Typography, m
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface Node {
   ID: string
@@ -41,6 +42,7 @@ function NodeResourcesCell({ clusterId, nodeId }: { clusterId: string; nodeId: s
 }
 
 export default function NodesPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [drainTarget, setDrainTarget] = useState<Node | null>(null)
@@ -80,8 +82,8 @@ export default function NodesPage() {
   return (
     <div className="page">
       <Card
-        title="Nodes"
-        extra={<Button icon={<ReloadOutlined />} onClick={invalidate}>Refresh</Button>}
+        title={t('nodes.title')}
+        extra={<Button icon={<ReloadOutlined />} onClick={invalidate}>{t('nodes.refresh')}</Button>}
       >
         <Table<Node>
           rowKey="ID"
@@ -90,39 +92,39 @@ export default function NodesPage() {
           dataSource={nodes.data ?? []}
           pagination={false}
           columns={[
-            { title: 'Name', dataIndex: 'Name' },
-            { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+            { title: t('col.name'), dataIndex: 'Name' },
+            { title: t('col.id'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
             {
-              title: 'Status',
+              title: t('col.status'),
               dataIndex: 'Status',
               render: (s: string) => <Tag color={s === 'ready' ? 'green' : 'orange'}>{s}</Tag>,
             },
             {
-              title: 'Eligibility',
+              title: t('dash.eligibility'),
               dataIndex: 'SchedulingEligibility',
               render: (s?: string) => <Tag>{s ?? 'eligible'}</Tag>,
             },
             {
-              title: 'Drain',
+              title: t('nodes.drain'),
               render: (_, n) =>
-                isDraining(n) ? <Tag color="orange">draining</Tag> : <Tag>no</Tag>,
+                isDraining(n) ? <Tag color="orange">{t('nodes.draining')}</Tag> : <Tag>{t('nodes.no')}</Tag>,
             },
-            { title: 'Datacenter', dataIndex: 'Datacenter' },
-            { title: 'Pool', dataIndex: 'NodePool', render: (v?: string) => v || 'default' },
+            { title: t('nodes.datacenter'), dataIndex: 'Datacenter' },
+            { title: t('jobs.pool'), dataIndex: 'NodePool', render: (v?: string) => v || 'default' },
             {
-              title: 'Resources',
+              title: t('nodes.resources'),
               render: (_, n) => <NodeResourcesCell clusterId={clusterId!} nodeId={n.ID} />,
             },
             {
-              title: 'Actions',
+              title: t('nodes.actions'),
               render: (_, n) => (
                 <Space>
                   {isDraining(n) ? (
                     <Popconfirm
-                      title="Stop draining this node?"
+                      title={t('nodes.undrainQ')}
                       onConfirm={() => drain.mutate({ id: n.ID, spec: null, markEligible: true })}
                     >
-                      <Button size="small">Undrain</Button>
+                      <Button size="small">{t('nodes.undrain')}</Button>
                     </Popconfirm>
                   ) : (
                     <Button size="small" onClick={() => { setDrainTarget(n); setDeadlineMin(0) }}>
@@ -130,13 +132,13 @@ export default function NodesPage() {
                     </Button>
                   )}
                   <Popconfirm
-                    title={(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? 'Mark eligible?' : 'Mark ineligible?'}
+                    title={(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? t('nodes.eligQ1') : t('nodes.eligQ2')}
                     onConfirm={() =>
                       eligibility.mutate({ id: n.ID, elig: (n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? 'eligible' : 'ineligible' })
                     }
                   >
                     <Button size="small">
-                      {(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? 'Enable' : 'Disable'}
+                      {(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? t('nodes.enable') : t('nodes.disable')}
                     </Button>
                   </Popconfirm>
                 </Space>
@@ -145,17 +147,17 @@ export default function NodesPage() {
           ]}
         />
         {nodes.data && nodes.data.length === 0 && (
-          <Typography.Text type="secondary">No nodes registered.</Typography.Text>
+          <Typography.Text type="secondary">{t('nodes.noNodes')}</Typography.Text>
         )}
       </Card>
 
-      <Card title="Drain node" style={{ marginTop: 16, display: drainTarget ? 'block' : 'none' }}>
+      <Card title={t('nodes.drainTitle')} style={{ marginTop: 16, display: drainTarget ? 'block' : 'none' }}>
         {drainTarget && (
           <Space>
-            <span>Drain <b>{drainTarget.Name}</b> — deadline (minutes, 0 = drain immediately):</span>
+            <span>{t('nodes.drainPrefix')} <b>{drainTarget.Name}</b> {t('nodes.drainSuffix')}</span>
             <InputNumber min={0} value={deadlineMin} onChange={(v) => setDeadlineMin(v ?? 0)} />
             <Popconfirm
-              title="Confirm drain? Allocations will be rescheduled off this node."
+              title={t('nodes.drainQ')}
               onConfirm={() =>
                 drain.mutate({
                   id: drainTarget.ID,
@@ -167,7 +169,7 @@ export default function NodesPage() {
                 })
               }
             >
-              <Button type="primary" danger>Start drain</Button>
+              <Button type="primary" danger>{t('nodes.startDrain')}</Button>
             </Popconfirm>
           </Space>
         )}

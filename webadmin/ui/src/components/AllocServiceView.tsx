@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Card, Col, Descriptions, Progress, Row, Table, Tabs, Tag, Typography } from 'antd'
 import { api } from '../api/client'
+import { useI18n } from '../i18n'
 import { LogsPanel, FilesPanel } from './AllocPanels'
 import ExecTerminal from '../pages/ExecTerminal'
 
@@ -74,6 +75,7 @@ function collectEndpoints(a: AllocDetail): PortMap[] {
 }
 
 function OverviewPanel({ clusterId, allocId }: { clusterId: string; allocId: string }) {
+  const { t } = useI18n()
   const alloc = useQuery({
     queryKey: ['alloc-detail', clusterId, allocId],
     queryFn: () => api.proxy<AllocDetail>(clusterId, `/allocation/${allocId}`),
@@ -131,40 +133,39 @@ function OverviewPanel({ clusterId, allocId }: { clusterId: string; allocId: str
     <div>
       <Row gutter={16}>
         <Col span={12}>
-          <Card size="small" title="Deployment" style={{ marginBottom: 16 }}>
+          <Card size="small" title={t('svc.deployment')} style={{ marginBottom: 16 }}>
             <Descriptions size="small" column={1} bordered>
-              <Descriptions.Item label="Job">{a.JobID}</Descriptions.Item>
-              <Descriptions.Item label="Namespace / Type">
+              <Descriptions.Item label={t('svc.job')}>{a.JobID}</Descriptions.Item>
+              <Descriptions.Item label={`${t('svc.namespace')} / ${t('svc.type')}`}>
                 {a.Namespace} / {a.Job?.Type ?? '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="Task Group">{a.TaskGroup}</Descriptions.Item>
-              <Descriptions.Item label="Node">
+              <Descriptions.Item label={t('svc.taskGroup')}>{a.TaskGroup}</Descriptions.Item>
+              <Descriptions.Item label={t('svc.node')}>
                 {node.data?.Name ?? a.NodeName ?? a.NodeID.slice(0, 8)}{' '}
                 <Typography.Text type="secondary" code>{a.NodeID.slice(0, 8)}</Typography.Text>
               </Descriptions.Item>
-              <Descriptions.Item label="Node IP">{nodeIp || '-'}</Descriptions.Item>
-              <Descriptions.Item label="Datacenter">{node.data?.Datacenter ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="Node status">
+              <Descriptions.Item label={t('svc.nodeIp')}>{nodeIp || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('svc.dc')}>{node.data?.Datacenter ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('svc.nodeStatus')}>
                 <Tag color={node.data?.Status === 'ready' ? 'green' : 'default'}>{node.data?.Status ?? '-'}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="Created">
+              <Descriptions.Item label={t('svc.created')}>
                 {new Date(a.CreateTime > 1e15 ? a.CreateTime / 1e6 : a.CreateTime * 1000).toLocaleString()}
               </Descriptions.Item>
-              <Descriptions.Item label="Status">
+              <Descriptions.Item label={t('svc.status')}>
                 <Tag color={a.ClientStatus === 'running' ? 'green' : a.ClientStatus === 'pending' ? 'orange' : 'red'}>
                   {a.ClientStatus}
                 </Tag>{' '}
-                <Typography.Text type="secondary">desired: {a.DesiredStatus}</Typography.Text>
+                <Typography.Text type="secondary">{t('svc.desired')}: {a.DesiredStatus}</Typography.Text>
               </Descriptions.Item>
             </Descriptions>
           </Card>
         </Col>
         <Col span={12}>
-          <Card size="small" title="Network Endpoints" style={{ marginBottom: 16 }}>
+          <Card size="small" title={t('svc.network')} style={{ marginBottom: 16 }}>
             {endpoints.length === 0 ? (
               <Typography.Text type="secondary">
-                No ports allocated. Add a <code>network &#123; port ... &#125;</code> block to the job
-                to expose endpoints.
+                {t('svc.noPorts')}
               </Typography.Text>
             ) : (
               <Table<PortMap>
@@ -173,11 +174,11 @@ function OverviewPanel({ clusterId, allocId }: { clusterId: string; allocId: str
                 pagination={false}
                 dataSource={endpoints}
                 columns={[
-                  { title: 'Label', dataIndex: 'label' },
-                  { title: 'IP', dataIndex: 'ip', render: (v: string) => v || '-' },
-                  { title: 'Port', dataIndex: 'port' },
+                  { title: t('svc.label'), dataIndex: 'label' },
+                  { title: t('svc.ip'), dataIndex: 'ip', render: (v: string) => v || '-' },
+                  { title: t('svc.port'), dataIndex: 'port' },
                   {
-                    title: 'URL',
+                    title: t('svc.url'),
                     render: (_, r) => {
                       const host = r.ip || nodeIp
                       if (!host) return '-'
@@ -193,31 +194,31 @@ function OverviewPanel({ clusterId, allocId }: { clusterId: string; allocId: str
             )}
           </Card>
 
-          <Card size="small" title="Resources" style={{ marginBottom: 16 }}>
+          <Card size="small" title={t('svc.resources')} style={{ marginBottom: 16 }}>
             <Descriptions size="small" column={2}>
-              <Descriptions.Item label="Reserved CPU">{cpuShares} MHz</Descriptions.Item>
-              <Descriptions.Item label="Reserved Mem">{memMB} MB{memMaxMB ? ` (max ${memMaxMB})` : ''}</Descriptions.Item>
+              <Descriptions.Item label={t('svc.reservedCpu')}>{cpuShares} MHz</Descriptions.Item>
+              <Descriptions.Item label={t('svc.reservedMem')}>{memMB} MB{memMaxMB ? ` (max ${memMaxMB})` : ''}</Descriptions.Item>
             </Descriptions>
             <div style={{ marginTop: 12 }}>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>Live usage (10s poll)</Typography.Text>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>{`${t('svc.liveUsage')} (10s)`}</Typography.Text>
               <Row gutter={16} style={{ marginTop: 8 }}>
                 <Col span={12}>
-                  <Typography.Text style={{ fontSize: 12 }}>CPU</Typography.Text>
+                  <Typography.Text style={{ fontSize: 12 }}>{t('svc.cpu')}</Typography.Text>
                   {cpuMeasured && cpuPct != null ? (
                     <Progress percent={Math.min(100, cpuPct)} size="small" />
                   ) : (
                     <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                      not reported (raw_exec has no cgroup metrics)
+                      {t('svc.notReported')}
                     </Typography.Text>
                   )}
                 </Col>
                 <Col span={12}>
-                  <Typography.Text style={{ fontSize: 12 }}>Memory</Typography.Text>
+                  <Typography.Text style={{ fontSize: 12 }}>{t('svc.memory')}</Typography.Text>
                   {memMeasured && memBytes != null ? (
                     <Typography.Text>{(memBytes / 1048576).toFixed(1)} MB</Typography.Text>
                   ) : (
                     <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                      not reported (raw_exec has no cgroup metrics)
+                      {t('svc.notReported')}
                     </Typography.Text>
                   )}
                 </Col>
@@ -227,18 +228,18 @@ function OverviewPanel({ clusterId, allocId }: { clusterId: string; allocId: str
         </Col>
       </Row>
 
-      <Card size="small" title="Tasks" style={{ marginBottom: 16 }}>
+      <Card size="small" title={t('svc.tasks')} style={{ marginBottom: 16 }}>
         <Table
           rowKey="task"
           size="small"
           pagination={false}
           dataSource={taskRows}
           columns={[
-            { title: 'Task', dataIndex: 'task' },
-            { title: 'State', dataIndex: 'state', render: (s?: string) => <Tag>{s ?? '-'}</Tag> },
-            { title: 'Restarts', dataIndex: 'restarts' },
-            { title: 'Started', dataIndex: 'started' },
-            { title: 'Last event', dataIndex: 'lastEvent', ellipsis: true },
+            { title: t('svc.task'), dataIndex: 'task' },
+            { title: t('svc.state'), dataIndex: 'state', render: (s?: string) => <Tag>{s ?? '-'}</Tag> },
+            { title: t('svc.restarts'), dataIndex: 'restarts' },
+            { title: t('svc.started'), dataIndex: 'started' },
+            { title: t('svc.lastEvent'), dataIndex: 'lastEvent', ellipsis: true },
           ]}
         />
       </Card>
@@ -247,13 +248,14 @@ function OverviewPanel({ clusterId, allocId }: { clusterId: string; allocId: str
 }
 
 export default function AllocServiceView({ clusterId, allocId }: { clusterId: string; allocId: string }) {
+  const { t } = useI18n()
   return (
     <Tabs
       items={[
-        { key: 'overview', label: 'Overview', children: <OverviewPanel clusterId={clusterId} allocId={allocId} /> },
-        { key: 'logs', label: 'Logs', children: <LogsPanel clusterId={clusterId} allocId={allocId} /> },
-        { key: 'files', label: 'Files', children: <FilesPanel clusterId={clusterId} allocId={allocId} /> },
-        { key: 'exec', label: 'Exec', children: <ExecTerminal clusterId={clusterId} allocId={allocId} /> },
+        { key: 'overview', label: t('svc.overview'), children: <OverviewPanel clusterId={clusterId} allocId={allocId} /> },
+        { key: 'logs', label: t('svc.logs'), children: <LogsPanel clusterId={clusterId} allocId={allocId} /> },
+        { key: 'files', label: t('svc.files'), children: <FilesPanel clusterId={clusterId} allocId={allocId} /> },
+        { key: 'exec', label: t('svc.exec'), children: <ExecTerminal clusterId={clusterId} allocId={allocId} /> },
       ]}
     />
   )

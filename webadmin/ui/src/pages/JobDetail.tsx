@@ -8,6 +8,7 @@ import {
 import { ApiOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 import AllocServiceView from '../components/AllocServiceView'
 
 // ---- Nomad API shapes (only fields the UI renders) ----
@@ -95,6 +96,7 @@ const fmtNs = (ns?: number) =>
 function humanBytesOrMB(mb?: number) { return mb ? `${mb} MB` : '-' }
 
 function TaskGroupCard({ g }: { g: TaskGroup }) {
+  const { t } = useI18n()
   return (
     <Card
       size="small"
@@ -102,53 +104,54 @@ function TaskGroupCard({ g }: { g: TaskGroup }) {
       title={
         <Space>
           <Typography.Text strong>{g.Name}</Typography.Text>
-          <Tag>{g.Count} instance{g.Count === 1 ? '' : 's'}</Tag>
+          <Tag>{g.Count} {t('jd.instancesTag')}</Tag>
         </Space>
       }
     >
-      {(g.Tasks ?? []).map((t) => (
-        <div key={t.Name} style={{ marginBottom: 10, paddingBottom: 10, borderBottom: '1px dashed #f0f0f0' }}>
+      {(g.Tasks ?? []).map((task) => (
+        <div key={task.Name} style={{ marginBottom: 10, paddingBottom: 10, borderBottom: '1px dashed #f0f0f0' }}>
           <Space wrap>
-            <Typography.Text code>{t.Name}</Typography.Text>
-            {t.Driver && <Tag color="blue">{t.Driver}</Tag>}
+            <Typography.Text code>{task.Name}</Typography.Text>
+            {task.Driver && <Tag color="blue">{task.Driver}</Tag>}
             <Typography.Text type="secondary">
-              CPU {t.Resources?.Cpu?.CpuShares ?? '-'} MHz · Mem {humanBytesOrMB(t.Resources?.Memory?.MemoryMB)}
-              {t.Resources?.Memory?.MemoryMaxMB ? ` (max ${t.Resources.Memory.MemoryMaxMB} MB)` : ''}
+              {t('jd.cpu')} {task.Resources?.Cpu?.CpuShares ?? '-'} MHz · {t('jd.mem')} {humanBytesOrMB(task.Resources?.Memory?.MemoryMB)}
+              {task.Resources?.Memory?.MemoryMaxMB ? ` (max ${task.Resources.Memory.MemoryMaxMB} MB)` : ''}
             </Typography.Text>
           </Space>
-          {t.Config?.command && (
+          {task.Config?.command && (
             <div style={{ marginTop: 4, fontSize: 12 }}>
-              <Typography.Text type="secondary">command: </Typography.Text>
-              <Typography.Text code copyable={{ text: [t.Config.command, ...(t.Config.args ?? [])].join(' ') }}>
-                {[t.Config.command, ...(t.Config.args ?? [])].join(' ')}
+              <Typography.Text type="secondary">{t('jd.command')}: </Typography.Text>
+              <Typography.Text code copyable={{ text: [task.Config.command, ...(task.Config.args ?? [])].join(' ') }}>
+                {[task.Config.command, ...(task.Config.args ?? [])].join(' ')}
               </Typography.Text>
             </div>
           )}
-          {t.Env && Object.keys(t.Env).length > 0 && (
+          {task.Env && Object.keys(task.Env).length > 0 && (
             <div style={{ marginTop: 4, fontSize: 12 }}>
-              <Typography.Text type="secondary">env: </Typography.Text>
-              {Object.entries(t.Env).slice(0, 6).map(([k, v]) => (
+              <Typography.Text type="secondary">{t('jd.env')}: </Typography.Text>
+              {Object.entries(task.Env).slice(0, 6).map(([k, v]) => (
                 <Tag key={k} style={{ marginBottom: 2 }}>{k}={v}</Tag>
               ))}
-              {Object.keys(t.Env).length > 6 && <Typography.Text type="secondary">+{Object.keys(t.Env).length - 6} more</Typography.Text>}
+              {Object.keys(task.Env).length > 6 && <Typography.Text type="secondary">+{Object.keys(task.Env).length - 6} more</Typography.Text>}
             </div>
           )}
         </div>
       ))}
       <Space size={24} wrap>
-        {g.EphemeralDisk?.SizeMB ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>disk {g.EphemeralDisk.SizeMB} MB</Typography.Text> : null}
+        {g.EphemeralDisk?.SizeMB ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('jd.disk')} {g.EphemeralDisk.SizeMB} MB</Typography.Text> : null}
         {g.Reschedule?.Attempts != null && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            reschedule ×{g.Reschedule.Attempts} per {Math.round((g.Reschedule.Interval ?? 0) / 1e9)}s
+            {t('jd.reschedule')} ×{g.Reschedule.Attempts} per {Math.round((g.Reschedule.Interval ?? 0) / 1e9)}s
           </Typography.Text>
         )}
-        {g.Migrate?.MaxParallel ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>migrate ×{g.Migrate.MaxParallel}</Typography.Text> : null}
+        {g.Migrate?.MaxParallel ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('jd.migrate')} ×{g.Migrate.MaxParallel}</Typography.Text> : null}
       </Space>
     </Card>
   )
 }
 
 export default function JobDetailPage() {
+  const { t } = useI18n()
   const { id = '' } = useParams()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
@@ -237,15 +240,15 @@ export default function JobDetailPage() {
         }
         extra={
           <Space wrap>
-            <Link to={`/jobs/${encodeURIComponent(id)}/edit`}><Button type="primary">Edit</Button></Link>
-            <Button onClick={() => setScaleOpen(true)}>Scale</Button>
-            <Button onClick={() => setDispatchOpen(true)}>Dispatch</Button>
-            <Button icon={<ApiOutlined />} onClick={() => setRawOpen(true)}>Raw spec</Button>
-            <Popconfirm title="Deregister this job? Running allocations will be stopped." onConfirm={() => deregister.mutate(false)}>
-              <Button danger>Deregister</Button>
+            <Link to={`/jobs/${encodeURIComponent(id)}/edit`}><Button type="primary">{t('jd.edit')}</Button></Link>
+            <Button onClick={() => setScaleOpen(true)}>{t('jd.scale')}</Button>
+            <Button onClick={() => setDispatchOpen(true)}>{t('jd.dispatch')}</Button>
+            <Button icon={<ApiOutlined />} onClick={() => setRawOpen(true)}>{t('jd.rawSpec')}</Button>
+            <Popconfirm title={t('jd.deregisterQ')} onConfirm={() => deregister.mutate(false)}>
+              <Button danger>{t('jd.deregister')}</Button>
             </Popconfirm>
-            <Popconfirm title="Purge this job? This removes it and its history." onConfirm={() => deregister.mutate(true)}>
-              <Button danger type="primary">Purge</Button>
+            <Popconfirm title={t('jd.purgeQ')} onConfirm={() => deregister.mutate(true)}>
+              <Button danger type="primary">{t('jd.purge')}</Button>
             </Popconfirm>
           </Space>
         }
@@ -256,38 +259,38 @@ export default function JobDetailPage() {
 
         {/* At-a-glance stats */}
         <Row gutter={16} style={{ marginBottom: 8 }}>
-          <Col span={3}><Card size="small"><Statistic title="Desired" value={desired} /></Card></Col>
-          <Col span={3}><Card size="small"><Statistic title="Running" value={running} valueStyle={{ color: '#3f8600' }} /></Card></Col>
-          <Col span={3}><Card size="small"><Statistic title="Failed" value={failed} valueStyle={failed ? { color: '#cf1322' } : undefined} /></Card></Col>
-          <Col span={3}><Card size="small"><Statistic title="CPU reserved" value={totalCpu} suffix="MHz" /></Card></Col>
-          <Col span={3}><Card size="small"><Statistic title="Mem reserved" value={totalMem} suffix="MB" /></Card></Col>
-          <Col span={3}><Card size="small"><Statistic title="Priority" value={j.Priority ?? 50} /></Card></Col>
-          <Col span={3}><Card size="small"><Statistic title="Datacenters" value={(j.Datacenters ?? []).join(', ') || '-'} /></Card></Col>
-          <Col span={3}><Card size="small"><Statistic title="Submitted" value={fmtNs(j.SubmitTime)} valueStyle={{ fontSize: 14 }} /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.desired')} value={desired} /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.running')} value={running} valueStyle={{ color: '#3f8600' }} /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.failed')} value={failed} valueStyle={failed ? { color: '#cf1322' } : undefined} /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.cpuReserved')} value={totalCpu} suffix="MHz" /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.memReserved')} value={totalMem} suffix="MB" /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.priority')} value={j.Priority ?? 50} /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.datacenters')} value={(j.Datacenters ?? []).join(', ') || '-'} /></Card></Col>
+          <Col span={3}><Card size="small"><Statistic title={t('jd.submitted')} value={fmtNs(j.SubmitTime)} valueStyle={{ fontSize: 14 }} /></Card></Col>
         </Row>
 
         <Tabs
           items={[
             {
               key: 'overview',
-              label: 'Overview',
+              label: t('jd.overview'),
               children: (
                 <>
                   <Descriptions size="small" column={3} bordered style={{ marginBottom: 16 }}>
-                    <Descriptions.Item label="Job ID">{j.ID}</Descriptions.Item>
-                    <Descriptions.Item label="Namespace">{j.Namespace ?? 'default'}</Descriptions.Item>
-                    <Descriptions.Item label="Node Pool">{j.NodePool || 'default'}</Descriptions.Item>
-                    <Descriptions.Item label="Region">{j.Region || 'global'}</Descriptions.Item>
-                    <Descriptions.Item label="Type">{j.Type ?? '-'}</Descriptions.Item>
-                    <Descriptions.Item label="Datacenters">{(j.Datacenters ?? []).join(', ') || '-'}</Descriptions.Item>
+                    <Descriptions.Item label={t('jd.jobId')}>{j.ID}</Descriptions.Item>
+                    <Descriptions.Item label={t('jd.namespace')}>{j.Namespace ?? 'default'}</Descriptions.Item>
+                    <Descriptions.Item label={t('jd.nodePool')}>{j.NodePool || 'default'}</Descriptions.Item>
+                    <Descriptions.Item label={t('jd.region')}>{j.Region || 'global'}</Descriptions.Item>
+                    <Descriptions.Item label={t('jd.type')}>{j.Type ?? '-'}</Descriptions.Item>
+                    <Descriptions.Item label={t('jd.dc')}>{(j.Datacenters ?? []).join(', ') || '-'}</Descriptions.Item>
                   </Descriptions>
                   {(j.Constraints ?? []).length > 0 && (
                     <Alert
                       type="info" showIcon style={{ marginBottom: 16 }}
-                      message={`Constraints: ${(j.Constraints ?? []).map((c) => `${c.LTarget} ${c.Operand} ${c.RTarget}`).join('; ')}`}
+                      message={`${t('jd.constraints')}: ${(j.Constraints ?? []).map((c) => `${c.LTarget} ${c.Operand} ${c.RTarget}`).join('; ')}`}
                     />
                   )}
-                  <Typography.Title level={5}>Task Groups</Typography.Title>
+                  <Typography.Title level={5}>{t('jd.taskGroups')}</Typography.Title>
                   {groups.map((g) => <TaskGroupCard key={g.Name} g={g} />)}
                   {ports.length > 0 && (
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -299,7 +302,7 @@ export default function JobDetailPage() {
             },
             {
               key: 'instances',
-              label: `Instances (${allocList.length})`,
+              label: `${t('jd.instances')} (${allocList.length})`,
               children: (
                 <Table<Allocation>
                   rowKey="ID"
@@ -310,28 +313,28 @@ export default function JobDetailPage() {
                   onRow={(a) => ({ onClick: () => setOpenAlloc(a), style: { cursor: 'pointer' } })}
                   columns={[
                     { title: 'Alloc', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-                    { title: 'Group', dataIndex: 'TaskGroup' },
-                    { title: 'Node', dataIndex: 'NodeName', render: (v, a) => v || a.NodeID.slice(0, 8) },
+                    { title: t('jd.group'), dataIndex: 'TaskGroup' },
+                    { title: t('col.node'), dataIndex: 'NodeName', render: (v, a) => v || a.NodeID.slice(0, 8) },
                     {
                       title: 'Status', dataIndex: 'ClientStatus',
                       render: (s: string) => <Tag color={statusColor(s)}>{s}</Tag>,
                     },
                     {
-                      title: 'Tasks',
+                      title: t('jd.tasksCol'),
                       render: (_, a) =>
                         Object.entries(a.TaskStates ?? {})
                           .map(([n, t]) => `${n}:${t.State}${t.Failed ? '✗' : ''}${t.Restarts ? `↻${t.Restarts}` : ''}`)
                           .join('  ') || '-',
                     },
-                    { title: 'Desired', dataIndex: 'DesiredStatus' },
-                    { title: 'Created', dataIndex: 'CreateTime', render: (t: number) => new Date(t / 1e6).toLocaleString() },
+                    { title: t('svc.desired'), dataIndex: 'DesiredStatus' },
+                    { title: t('col.created'), dataIndex: 'CreateTime', render: (t: number) => new Date(t / 1e6).toLocaleString() },
                   ]}
                 />
               ),
             },
             {
               key: 'deployments',
-              label: 'Deployments',
+              label: t('jd.deployments'),
               children: (
                 <Table<Deployment>
                   rowKey="ID"
@@ -340,12 +343,12 @@ export default function JobDetailPage() {
                   dataSource={deployments.data ?? []}
                   pagination={{ pageSize: 10 }}
                   columns={[
-                    { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-                    { title: 'Status', dataIndex: 'Status', render: (s: string) => <Tag color={statusColor(s)}>{s}</Tag> },
-                    { title: 'Version', dataIndex: 'JobVersion' },
-                    { title: 'Progress', render: (_, d) => d.Progress ? `${d.Progress.Running ?? 0}/${(d.Progress.Starting ?? 0) + (d.Progress.Running ?? 0) + (d.Progress.Complete ?? 0) + (d.Progress.Failed ?? 0)} running` : '-' },
-                    { title: 'Description', dataIndex: 'StatusDescription', ellipsis: true },
-                    { title: 'Created', dataIndex: 'CreateTime', render: (t?: number) => t ? new Date(t / 1e6).toLocaleString() : '-' },
+                    { title: t('jd.depId'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+                    { title: t('jd.depStatus'), dataIndex: 'Status', render: (s: string) => <Tag color={statusColor(s)}>{s}</Tag> },
+                    { title: t('jd.depVersion'), dataIndex: 'JobVersion' },
+                    { title: t('jd.depProgress'), render: (_, d) => d.Progress ? `${d.Progress.Running ?? 0}/${(d.Progress.Starting ?? 0) + (d.Progress.Running ?? 0) + (d.Progress.Complete ?? 0) + (d.Progress.Failed ?? 0)} running` : '-' },
+                    { title: t('jd.depDesc'), dataIndex: 'StatusDescription', ellipsis: true },
+                    { title: t('col.created'), dataIndex: 'CreateTime', render: (t?: number) => t ? new Date(t / 1e6).toLocaleString() : '-' },
                   ]}
                 />
               ),
@@ -368,7 +371,7 @@ export default function JobDetailPage() {
 
       {/* Raw JSON for programmatic use / debugging */}
       <Drawer
-        title={`Raw spec — ${j.ID}`}
+        title={`${t('jd.rawTitle')} — ${j.ID}`}
         open={rawOpen}
         onClose={() => setRawOpen(false)}
         width={720}
@@ -378,14 +381,14 @@ export default function JobDetailPage() {
         </pre>
       </Drawer>
 
-      <Modal title={`Scale ${id}`} open={scaleOpen} onCancel={() => setScaleOpen(false)}
+      <Modal title={`${t('jd.scaleTitle')} ${id}`} open={scaleOpen} onCancel={() => setScaleOpen(false)}
         onOk={() => scale.mutate(scaleCount)} confirmLoading={scale.isPending}>
-        <p>New count for the job's task group(s):</p>
+        <p>{t('jd.scaleDesc')}</p>
         <InputNumber min={0} value={scaleCount} onChange={(v) => setScaleCount(v ?? 0)} />
       </Modal>
-      <Modal title={`Dispatch ${id}`} open={dispatchOpen} onCancel={() => setDispatchOpen(false)}
+      <Modal title={`${t('jd.dispatchTitle')} ${id}`} open={dispatchOpen} onCancel={() => setDispatchOpen(false)}
         onOk={() => dispatch.mutate()} confirmLoading={dispatch.isPending}>
-        <p>Dispatch a new instance of this (parameterized) job. Optional meta JSON object:</p>
+        <p>{t('jd.dispatchDesc')}</p>
         <Input.TextArea rows={4} value={dispatchMeta} onChange={(e) => setDispatchMeta(e.target.value)} />
       </Modal>
     </div>
