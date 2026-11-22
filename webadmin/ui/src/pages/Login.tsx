@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Divider, Form, Input, message } from 'antd'
+import { Alert, Button, Card, Divider, Form, Input, Select, message } from 'antd'
 import { LockOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
-import { useI18n } from '../i18n'
+import { useI18n, Lang } from '../i18n'
 
 export default function LoginPage() {
   const [loading, setLoading] = useState(false)
@@ -14,7 +14,7 @@ export default function LoginPage() {
   const nav = useNavigate()
   const [params] = useSearchParams()
   const ssoError = params.get('sso_error')
-  const { t } = useI18n()
+  const { t, lang, setLang } = useI18n()
 
   const oidc = useQuery({
     queryKey: ['oidc-enabled'],
@@ -45,7 +45,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f2f5' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f2f5', position: 'relative' }}>
+      <div style={{ position: 'absolute', top: 16, right: 16 }}>
+        <Select
+          size="small"
+          variant="borderless"
+          value={lang}
+          onChange={(v: Lang) => setLang(v)}
+          options={[{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }]}
+        />
+      </div>
       <Card style={{ width: 380 }}>
         <h2 style={{ textAlign: 'center', marginTop: 0 }}>{t('login.title')}</h2>
         {ssoError && (

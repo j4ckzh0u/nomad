@@ -19,7 +19,7 @@ interface Variable {
   Path: string
   CreateIndex?: number
   ModifyIndex?: number
-  Items?: { Key: string; Value: string; Flags?: number; CreateTime?: number; ModifyTime?: number }[]
+  Items?: Record<string, string>
 }
 
 export default function VariablesPage() {
@@ -52,7 +52,7 @@ export default function VariablesPage() {
     try {
       const v = await api.proxy<Variable>(clusterId!, `/var/${encodeURIComponent(path)}`)
       setEditing(v)
-      form.setFieldsValue({ path: v.Path, items: (v.Items ?? []).map((i) => ({ key: i.Key, value: i.Value })) })
+      form.setFieldsValue({ path: v.Path, items: Object.entries(v.Items ?? {}).map(([key, value]) => ({ key, value })) })
     } catch (e) {
       message.error(e instanceof Error ? e.message : 'load failed')
     }
@@ -85,7 +85,7 @@ export default function VariablesPage() {
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => {
-                setEditing({ Path: prefix || 'app/config', Items: [] })
+                setEditing({ Path: prefix || 'app/config', Items: {} })
                 form.setFieldsValue({ path: prefix || 'app/config', items: [] })
               }}
             >
@@ -129,7 +129,7 @@ export default function VariablesPage() {
         <Table
           rowKey="Key"
           size="small"
-          dataSource={viewing?.Items ?? []}
+          dataSource={Object.entries(viewing?.Items ?? {}).map(([Key, Value]) => ({ Key, Value }))}
           pagination={false}
           columns={[
             { title: 'Key', dataIndex: 'Key' },
@@ -139,7 +139,7 @@ export default function VariablesPage() {
       </Modal>
 
       <Modal
-        title="Edit Variable"
+        title={editing?.ModifyIndex ? `Edit Variable — ${editing.Path}` : "New Variable"}
         open={!!editing}
         onCancel={() => setEditing(null)}
         onOk={() => form.submit()}
@@ -152,7 +152,8 @@ export default function VariablesPage() {
           onFinish={(v: { path: string; items: { key: string; value: string }[] }) =>
             save.mutate({
               Path: v.path,
-              Items: (v.items ?? []).filter((i) => i.key).map((i) => ({ Key: i.key, Value: i.value })),
+              Namespace: 'default',
+              Items: Object.fromEntries((v.items ?? []).filter((i) => i.key).map((i) => [i.key, i.value])),
             })
           }
         >
