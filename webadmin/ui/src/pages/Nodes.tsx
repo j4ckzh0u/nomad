@@ -10,14 +10,34 @@ interface Node {
   Name: string
   Status: string
   Datacenter?: string
-  Eligibility?: string
+  SchedulingEligibility?: string
   Drain?: { DesiredTransition?: string; Deadline?: number } | null
+  NodePool?: string
+}
+
+interface NodeDetail {
   NodeResources?: {
     Cpu?: { CpuShares?: number }
     Memory?: { MemoryMB?: number }
     Disk?: { DiskMB?: number }
   }
-  NodePool?: string
+}
+
+function NodeResourcesCell({ clusterId, nodeId }: { clusterId: string; nodeId: string }) {
+  const d = useQuery({
+    queryKey: ['node-detail', clusterId, nodeId],
+    queryFn: () => api.proxy<NodeDetail>(clusterId, `/node/${nodeId}`),
+    staleTime: 60_000,
+  })
+  const r = d.data?.NodeResources
+  if (d.isLoading) return <Typography.Text type="secondary">…</Typography.Text>
+  if (!r) return <Typography.Text type="secondary">-</Typography.Text>
+  return (
+    <span>
+      {r.Cpu?.CpuShares ?? '?'} MHz · {r.Memory?.MemoryMB ?? '?'} MB
+      {r.Disk?.DiskMB ? ` · ${Math.round(r.Disk.DiskMB / 1024)} GB disk` : ''}
+    </span>
+  )
 }
 
 export default function NodesPage() {
@@ -79,7 +99,7 @@ export default function NodesPage() {
             },
             {
               title: 'Eligibility',
-              dataIndex: 'Eligibility',
+              dataIndex: 'SchedulingEligibility',
               render: (s?: string) => <Tag>{s ?? 'eligible'}</Tag>,
             },
             {
@@ -91,10 +111,7 @@ export default function NodesPage() {
             { title: 'Pool', dataIndex: 'NodePool', render: (v?: string) => v || 'default' },
             {
               title: 'Resources',
-              render: (_, n) =>
-                n.NodeResources
-                  ? `${n.NodeResources.Cpu?.CpuShares ?? '?'} MHz / ${n.NodeResources.Memory?.MemoryMB ?? '?'} MB`
-                  : '-',
+              render: (_, n) => <NodeResourcesCell clusterId={clusterId!} nodeId={n.ID} />,
             },
             {
               title: 'Actions',
@@ -113,13 +130,13 @@ export default function NodesPage() {
                     </Button>
                   )}
                   <Popconfirm
-                    title={n.Eligibility === 'ineligible' ? 'Mark eligible?' : 'Mark ineligible?'}
+                    title={(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? 'Mark eligible?' : 'Mark ineligible?'}
                     onConfirm={() =>
-                      eligibility.mutate({ id: n.ID, elig: n.Eligibility === 'ineligible' ? 'eligible' : 'ineligible' })
+                      eligibility.mutate({ id: n.ID, elig: (n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? 'eligible' : 'ineligible' })
                     }
                   >
                     <Button size="small">
-                      {n.Eligibility === 'ineligible' ? 'Enable' : 'Disable'}
+                      {(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? 'Enable' : 'Disable'}
                     </Button>
                   </Popconfirm>
                 </Space>

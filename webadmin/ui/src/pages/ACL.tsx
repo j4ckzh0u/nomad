@@ -3,6 +3,8 @@ import { Button, Card, Drawer, Table, Tabs, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { api } from '../api/client'
+import { ScalarDescriptions } from '../components/ScalarDescriptions'
+import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
 
 interface ACLEntry {
@@ -137,9 +139,8 @@ export default function ACLPage() {
       </Card>
 
       <Drawer title={detail?.title} open={!!detail} onClose={() => setDetail(null)} width={640}>
-        <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto' }}>
-          {JSON.stringify(detail?.data ?? {}, null, 2)}
-        </pre>
+        <ScalarDescriptions data={detail?.data ?? {}} />
+          <div style={{ marginTop: 12 }}><JsonBlock data={detail?.data ?? {}} /></div>
       </Drawer>
     </div>
   )

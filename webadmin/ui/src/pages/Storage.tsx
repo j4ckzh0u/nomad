@@ -3,6 +3,8 @@ import { Button, Card, Drawer, Input, message, Modal, Popconfirm, Select, Table,
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { api } from '../api/client'
+import { ScalarDescriptions } from '../components/ScalarDescriptions'
+import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
 
 interface Volume {
@@ -315,9 +317,8 @@ export default function StoragePage() {
       </Card>
 
       <Drawer title={detailTitle} open={!!detail} onClose={() => setDetail(null)} width={600}>
-        <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto' }}>
-          {JSON.stringify(detail ?? {}, null, 2)}
-        </pre>
+        <ScalarDescriptions data={detail ?? {}} />
+          <div style={{ marginTop: 12 }}><JsonBlock data={detail ?? {}} /></div>
       </Drawer>
 
       <Modal

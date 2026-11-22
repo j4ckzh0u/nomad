@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Card, Col, Row, Statistic, Table, Tag, Typography } from 'antd'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
@@ -22,7 +23,7 @@ interface NomadNode {
   Name: string
   Status: string
   Datacenter?: string
-  NodeResources?: { Processors?: { topology?: { Cores?: number } } }
+  SchedulingEligibility?: string
 }
 
 export default function DashboardPage() {
@@ -152,24 +153,48 @@ export default function DashboardPage() {
               render: (s: string) => <Tag color={s === 'ready' ? 'green' : 'orange'}>{s}</Tag>,
             },
             { title: 'Datacenter', dataIndex: 'Datacenter' },
+            {
+              title: 'Eligibility',
+              dataIndex: 'SchedulingEligibility',
+              render: (v?: string) => <Tag color={(v ?? 'eligible') === 'eligible' ? 'green' : 'orange'}>{v ?? 'eligible'}</Tag>,
+            },
           ]}
         />
       </Card>
 
-      <Card title="Jobs" style={{ marginTop: 16 }} loading={jobs.isLoading}>
+      <Card
+        title="Jobs"
+        style={{ marginTop: 16 }}
+        loading={jobs.isLoading}
+        extra={<Link to="/jobs">View all</Link>}
+      >
         <Table<NomadJob>
           rowKey="ID"
           size="small"
           dataSource={jobList}
           pagination={false}
+          onRow={(j) => ({
+            onClick: () => { window.location.href = `/jobs/${encodeURIComponent(j.ID)}` },
+            style: { cursor: 'pointer' },
+          })}
           columns={[
-            { title: 'ID', dataIndex: 'ID' },
+            { title: 'Job', dataIndex: 'ID', render: (v: string, j) => (
+              <Link to={`/jobs/${encodeURIComponent(j.ID)}`} onClick={(e) => e.stopPropagation()}>{v}</Link>
+            ) },
             { title: 'Type', dataIndex: 'Type' },
             { title: 'Namespace', dataIndex: 'Namespace' },
             {
               title: 'Status',
               dataIndex: 'Status',
-              render: (s?: string) => <Tag>{s ?? '-'}</Tag>,
+              render: (s?: string) => <Tag color={s === 'running' ? 'green' : 'default'}>{s ?? '-'}</Tag>,
+            },
+            {
+              title: 'Instances',
+              render: (_: unknown, j: NomadJob) => {
+                const groups = Object.values(j.JobSummary?.Summary ?? {})
+                const run = groups.reduce((n, g) => n + (g.Running ?? 0) + (g.Starting ?? 0), 0)
+                return run || '-'
+              },
             },
           ]}
         />

@@ -17,6 +17,7 @@ interface Allocation {
   JobID: string
   Namespace: string
   NodeID: string
+  NodeName?: string
   TaskGroup: string
   ClientStatus: string
   DesiredStatus: string
@@ -83,7 +84,7 @@ export default function AllocationsPage() {
             { title: 'Alloc ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
             { title: 'Job', dataIndex: 'JobID' },
             { title: 'Task Group', dataIndex: 'TaskGroup' },
-            { title: 'Node', dataIndex: 'NodeID', render: (v: string) => v.slice(0, 8) },
+            { title: 'Node', render: (_, a) => a.NodeName || a.NodeID.slice(0, 8) },
             {
               title: 'Client',
               dataIndex: 'ClientStatus',
@@ -98,7 +99,7 @@ export default function AllocationsPage() {
           ]}
         />
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          Click a row to view task logs.
+          Click a row to open the service view (status, endpoints, logs, files, exec).
         </Typography.Text>
       </Card>
 

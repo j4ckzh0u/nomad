@@ -3,6 +3,8 @@ import { Button, Card, Drawer, Input, Table, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { api } from '../api/client'
+import { ScalarDescriptions } from '../components/ScalarDescriptions'
+import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
 
 interface Service {
@@ -64,9 +66,8 @@ export default function ServicesPage() {
       </Card>
 
       <Drawer title={detail?.Name} open={!!detail} onClose={() => setDetail(null)} width={560}>
-        <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto' }}>
-          {JSON.stringify(detail ?? {}, null, 2)}
-        </pre>
+        <ScalarDescriptions data={detail ?? {}} />
+          <div style={{ marginTop: 12 }}><JsonBlock data={detail ?? {}} /></div>
       </Drawer>
     </div>
   )

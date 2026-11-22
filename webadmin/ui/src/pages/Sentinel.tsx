@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Card, Drawer, Table, Typography } from 'antd'
 import { useState } from 'react'
 import { api } from '../api/client'
+import { ScalarDescriptions } from '../components/ScalarDescriptions'
+import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
 
 interface SentinelPolicy {
@@ -53,9 +55,8 @@ export default function SentinelPage() {
       </Card>
 
       <Drawer title={detail?.Name} open={!!detail} onClose={() => setDetail(null)} width={640}>
-        <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto' }}>
-          {JSON.stringify(detail ?? {}, null, 2)}
-        </pre>
+        <ScalarDescriptions data={detail ?? {}} />
+          <div style={{ marginTop: 12 }}><JsonBlock data={detail ?? {}} /></div>
       </Drawer>
     </div>
   )
