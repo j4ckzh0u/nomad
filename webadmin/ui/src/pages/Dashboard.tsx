@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Card, Col, Row, Statistic, Table, Tag, Typography } from 'antd'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface NomadJob {
   ID: string
@@ -27,6 +28,7 @@ interface NomadNode {
 }
 
 export default function DashboardPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
 
   const clusters = useQuery({
@@ -72,7 +74,7 @@ export default function DashboardPage() {
   })
 
   if (!clusterId) {
-    return <Typography.Text type="secondary">Select a cluster first.</Typography.Text>
+    return <Typography.Text type="secondary">{t('dash.selectCluster')}</Typography.Text>
   }
 
   const h = health.data
@@ -83,7 +85,7 @@ export default function DashboardPage() {
   return (
     <div className="page">
       {showAggregate && (
-        <Card title="All Clusters" size="small" style={{ marginBottom: 16 }} loading={allHealth.isLoading}>
+        <Card title={t('dash.allClusters')} size="small" style={{ marginBottom: 16 }} loading={allHealth.isLoading}>
           <Table
             rowKey={(r: AggRow) => r.cluster.id}
             size="small"
@@ -99,38 +101,38 @@ export default function DashboardPage() {
                 render: (_: unknown, r: AggRow) => (
                   <span>
                     {r.cluster.name}
-                    {r.cluster.id === clusterId && <Tag color="blue" style={{ marginLeft: 8 }}>current</Tag>}
+                    {r.cluster.id === clusterId && <Tag color="blue" style={{ marginLeft: 8 }}>{t('dash.current')}</Tag>}
                   </span>
                 ),
               },
-              { title: 'Addr', render: (_: unknown, r: AggRow) => r.cluster.nomad_addr },
+              { title: t('dash.addr'), render: (_: unknown, r: AggRow) => r.cluster.nomad_addr },
               {
-                title: 'Status',
+                title: t('col.status'),
                 render: (_: unknown, r: AggRow) => (
                   <Tag color={r.health.status === 'up' ? 'green' : 'red'}>{r.health.status ?? '-'}</Tag>
                 ),
               },
-              { title: 'Leader', render: (_: unknown, r: AggRow) => r.health.leader ?? '-' },
-              { title: 'Nodes', render: (_: unknown, r: AggRow) => r.health.nodes ?? '-' },
-              { title: 'Jobs', render: (_: unknown, r: AggRow) => r.health.jobs ?? '-' },
+              { title: t('dash.leader'), render: (_: unknown, r: AggRow) => r.health.leader ?? '-' },
+              { title: t('dash.nodes'), render: (_: unknown, r: AggRow) => r.health.nodes ?? '-' },
+              { title: t('dash.jobs'), render: (_: unknown, r: AggRow) => r.health.jobs ?? '-' },
             ]}
           />
         </Card>
       )}
       <Row gutter={16}>
         <Col span={6}>
-          <Card><Statistic title="Leader" value={h?.leader ?? '-'} /></Card>
+          <Card><Statistic title={t('dash.leader')} value={h?.leader ?? '-'} /></Card>
         </Col>
         <Col span={6}>
-          <Card><Statistic title="Nodes" value={h?.nodes ?? '-'} /></Card>
+          <Card><Statistic title={t('dash.nodes')} value={h?.nodes ?? '-'} /></Card>
         </Col>
         <Col span={6}>
-          <Card><Statistic title="Jobs" value={h?.jobs ?? '-'} /></Card>
+          <Card><Statistic title={t('dash.jobs')} value={h?.jobs ?? '-'} /></Card>
         </Col>
         <Col span={6}>
           <Card>
             <Statistic
-              title="Cluster"
+              title={t('dash.cluster')}
               value={h?.status ?? (health.isLoading ? 'checking' : 'unknown')}
               valueStyle={{ color: h?.status === 'up' ? '#3f8600' : '#cf1322' }}
             />
@@ -138,23 +140,23 @@ export default function DashboardPage() {
         </Col>
       </Row>
 
-      <Card title="Nodes" style={{ marginTop: 16 }} loading={nodes.isLoading}>
+      <Card title={t('dash.nodes')} style={{ marginTop: 16 }} loading={nodes.isLoading}>
         <Table<NomadNode>
           rowKey="ID"
           size="small"
           dataSource={nodeList}
           pagination={false}
           columns={[
-            { title: 'Name', dataIndex: 'Name' },
-            { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+            { title: t('col.name'), dataIndex: 'Name' },
+            { title: t('col.id'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
             {
-              title: 'Status',
+              title: t('col.status'),
               dataIndex: 'Status',
               render: (s: string) => <Tag color={s === 'ready' ? 'green' : 'orange'}>{s}</Tag>,
             },
             { title: 'Datacenter', dataIndex: 'Datacenter' },
             {
-              title: 'Eligibility',
+              title: t('dash.eligibility'),
               dataIndex: 'SchedulingEligibility',
               render: (v?: string) => <Tag color={(v ?? 'eligible') === 'eligible' ? 'green' : 'orange'}>{v ?? 'eligible'}</Tag>,
             },
@@ -163,10 +165,10 @@ export default function DashboardPage() {
       </Card>
 
       <Card
-        title="Jobs"
+        title={t('dash.jobs')}
         style={{ marginTop: 16 }}
         loading={jobs.isLoading}
-        extra={<Link to="/jobs">View all</Link>}
+        extra={<Link to="/jobs">{t('dash.viewAll')}</Link>}
       >
         <Table<NomadJob>
           rowKey="ID"
@@ -178,18 +180,18 @@ export default function DashboardPage() {
             style: { cursor: 'pointer' },
           })}
           columns={[
-            { title: 'Job', dataIndex: 'ID', render: (v: string, j) => (
+            { title: t('jobs.title').replace(/s$/,''), dataIndex: 'ID', render: (v: string, j) => (
               <Link to={`/jobs/${encodeURIComponent(j.ID)}`} onClick={(e) => e.stopPropagation()}>{v}</Link>
             ) },
-            { title: 'Type', dataIndex: 'Type' },
-            { title: 'Namespace', dataIndex: 'Namespace' },
+            { title: t('col.type'), dataIndex: 'Type' },
+            { title: t('col.namespace'), dataIndex: 'Namespace' },
             {
-              title: 'Status',
+              title: t('col.status'),
               dataIndex: 'Status',
               render: (s?: string) => <Tag color={s === 'running' ? 'green' : 'default'}>{s ?? '-'}</Tag>,
             },
             {
-              title: 'Instances',
+              title: t('col.instances'),
               render: (_: unknown, j: NomadJob) => {
                 const groups = Object.values(j.JobSummary?.Summary ?? {})
                 const run = groups.reduce((n, g) => n + (g.Running ?? 0) + (g.Starting ?? 0), 0)
