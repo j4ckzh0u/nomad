@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface SentinelPolicy {
   Name?: string
@@ -16,6 +17,7 @@ interface SentinelPolicy {
 }
 
 export default function SentinelPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const [detail, setDetail] = useState<SentinelPolicy | null>(null)
 
@@ -25,15 +27,15 @@ export default function SentinelPage() {
     enabled: !!clusterId,
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   return (
     <div className="page">
-      <Card title="Sentinel Policies">
+      <Card title={t('sentinel.title')}>
         {policies.isError && (
           <Typography.Text type="warning">
-            {policies.error instanceof Error ? policies.error.message : 'request failed'}
-            {' '}— Sentinel is Enterprise-only or not configured.
+            {policies.error instanceof Error ? policies.error.message : t('sentinel.reqFail')}
+            {' '}{t('sentinel.entOnly')}
           </Typography.Text>
         )}
         <Table<SentinelPolicy>
@@ -44,13 +46,13 @@ export default function SentinelPage() {
           pagination={false}
           onRow={(p) => ({ onClick: () => setDetail(p), style: { cursor: 'pointer' } })}
           columns={[
-            { title: 'Name', dataIndex: 'Name' },
-            { title: 'Description', dataIndex: 'Description', render: (v) => v || '-' },
-            { title: 'Priority', dataIndex: 'Priority' },
+            { title: t('col.name'), dataIndex: 'Name' },
+            { title: t('col.description'), dataIndex: 'Description', render: (v) => v || '-' },
+            { title: t('col.priority'), dataIndex: 'Priority' },
           ]}
         />
         {policies.data?.length === 0 && (
-          <Typography.Text type="secondary">No Sentinel policies.</Typography.Text>
+          <Typography.Text type="secondary">{t('sentinel.none')}</Typography.Text>
         )}
       </Card>
 

@@ -16,8 +16,10 @@ import {
 } from 'antd'
 import { ApiOutlined, DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api, type Cluster } from '../api/client'
+import { useI18n } from '../i18n'
 
 export default function ClustersPage() {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [form] = Form.useForm()
@@ -30,7 +32,7 @@ export default function ClustersPage() {
   const create = useMutation({
     mutationFn: (v: Record<string, unknown>) => api.createCluster(v as never),
     onSuccess: () => {
-      message.success('cluster created')
+      message.success(t('clusters.created'))
       setOpen(false)
       form.resetFields()
       invalidate()
@@ -42,7 +44,7 @@ export default function ClustersPage() {
     mutationFn: ({ id, v }: { id: string; v: Record<string, unknown> }) =>
       api.updateCluster(id, v as never),
     onSuccess: () => {
-      message.success('cluster updated')
+      message.success(t('clusters.updated'))
       setOpen(false)
       setEditing(null)
       form.resetFields()
@@ -54,7 +56,7 @@ export default function ClustersPage() {
   const remove = useMutation({
     mutationFn: (id: string) => api.deleteCluster(id),
     onSuccess: () => {
-      message.success('cluster deleted')
+      message.success(t('clusters.deleted'))
       invalidate()
     },
     onError: (e) => message.error(e.message),
@@ -64,7 +66,7 @@ export default function ClustersPage() {
     mutationFn: (id: string) => api.clusterHealth(id),
     onSuccess: (h) => {
       message[h.status === 'up' ? 'success' : 'error'](
-        h.status === 'up' ? `up — leader ${h.leader}` : `down — ${h.error ?? 'unreachable'}`,
+        h.status === 'up' ? t('clusters.upMsg').replace('{leader}', h.leader ?? '') : t('clusters.downMsg').replace('{err}', h.error ?? t('clusters.unreachable')),
       )
       invalidate()
     },
@@ -93,11 +95,11 @@ export default function ClustersPage() {
   return (
     <div className="page">
       <Card
-        title="Clusters"
+        title={t('clusters.title')}
         extra={
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={invalidate}>Refresh</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Add Cluster</Button>
+            <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('clusters.add')}</Button>
           </Space>
         }
       >
@@ -107,25 +109,25 @@ export default function ClustersPage() {
           dataSource={clusters.data ?? []}
           pagination={false}
           columns={[
-            { title: 'Name', dataIndex: 'name' },
-            { title: 'Address', dataIndex: 'nomad_addr' },
-            { title: 'Region', dataIndex: 'region', render: (v) => v || '-' },
+            { title: t('col.name'), dataIndex: 'name' },
+            { title: t('col.address'), dataIndex: 'nomad_addr' },
+            { title: t('clusters.region'), dataIndex: 'region', render: (v) => v || '-' },
             {
-              title: 'Status',
+              title: t('col.status'),
               dataIndex: 'status',
               render: (s) => (
                 <Tag color={s === 'up' ? 'green' : s === 'down' ? 'red' : 'default'}>{s || 'unknown'}</Tag>
               ),
             },
             {
-              title: 'Actions',
+              title: t('col.actions'),
               render: (_, c) => (
                 <Space>
                   <Button size="small" icon={<ApiOutlined />} onClick={() => check.mutate(c.id)}>
-                    Health
+                    {t('clusters.health')}
                   </Button>
-                  <Button size="small" onClick={() => openEdit(c)}>Edit</Button>
-                  <Popconfirm title="Delete this cluster?" onConfirm={() => remove.mutate(c.id)}>
+                  <Button size="small" onClick={() => openEdit(c)}>{t('common.edit')}</Button>
+                  <Popconfirm title={t('clusters.deleteQ')} onConfirm={() => remove.mutate(c.id)}>
                     <Button size="small" danger icon={<DeleteOutlined />} />
                   </Popconfirm>
                 </Space>
@@ -136,42 +138,42 @@ export default function ClustersPage() {
       </Card>
 
       <Modal
-        title={editing ? 'Edit Cluster' : 'Add Cluster'}
+        title={editing ? t('clusters.edit') : t('clusters.add')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => form.submit()}
         confirmLoading={create.isPending || update.isPending}
       >
         <Form form={form} layout="vertical" onFinish={onSubmit}>
-          <Form.Item name="name" label="Name" rules={[{ required: true }]}>
+          <Form.Item name="name" label={t('col.name')} rules={[{ required: true }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="description" label="Description">
+          <Form.Item name="description" label={t('col.description')}>
             <Input />
           </Form.Item>
           <Form.Item
             name="nomad_addr"
-            label="Nomad Address"
+            label={t('clusters.nomadAddr')}
             rules={[{ required: true }]}
-            extra="e.g. http://192.168.3.164:4646"
+            extra={t('clusters.addrExtra')}
           >
-            <Input placeholder="http://host:4646" />
+            <Input placeholder={t('clusters.addrPh')} />
           </Form.Item>
-          <Form.Item name="region" label="Region">
-            <Input placeholder="global (default)" />
+          <Form.Item name="region" label={t('clusters.region')}>
+            <Input placeholder={t('clusters.regionPh')} />
           </Form.Item>
-          <Form.Item name="token" label="ACL Token" extra={editing ? 'Leave empty to keep existing token' : undefined}>
+          <Form.Item name="token" label={t('clusters.token')} extra={editing ? t('clusters.tokenKeep') : undefined}>
             <Input.Password autoComplete="new-password" />
           </Form.Item>
-          <Form.Item name="ca_cert" label="CA Certificate (PEM)">
+          <Form.Item name="ca_cert" label={t('clusters.caCert')}>
             <Input.TextArea rows={3} placeholder="-----BEGIN CERTIFICATE-----" />
           </Form.Item>
-          <Form.Item name="verify_tls" label="Verify TLS" valuePropName="checked">
+          <Form.Item name="verify_tls" label={t('clusters.verifyTls')} valuePropName="checked">
             <Switch />
           </Form.Item>
           {editing && (
             <Typography.Text type="secondary">
-              Token configured: {editing.has_token ? 'yes' : 'no'}
+              {t('clusters.tokenCfg').replace('{v}', editing.has_token ? t('clusters.yes') : t('clusters.no'))}
             </Typography.Text>
           )}
         </Form>

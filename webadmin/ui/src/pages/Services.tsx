@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface Service {
   Name: string
@@ -19,6 +20,7 @@ interface Service {
 }
 
 export default function ServicesPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const [filter, setFilter] = useState('')
   const [detail, setDetail] = useState<Service | null>(null)
@@ -29,15 +31,15 @@ export default function ServicesPage() {
     enabled: !!clusterId,
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   return (
     <div className="page">
       <Card
-        title="Services"
+        title={t('services.title')}
         extra={
           <span style={{ display: 'flex', gap: 8 }}>
-            <Input.Search placeholder="name prefix" allowClear style={{ width: 240 }} onSearch={setFilter} />
+            <Input.Search placeholder={t('services.prefixPh')} allowClear style={{ width: 240 }} onSearch={setFilter} />
             <Button icon={<ReloadOutlined />} onClick={() => svcs.refetch()} />
           </span>
         }
@@ -50,19 +52,19 @@ export default function ServicesPage() {
           pagination={{ pageSize: 30 }}
           onRow={(s) => ({ onClick: () => setDetail(s), style: { cursor: 'pointer' } })}
           columns={[
-            { title: 'Name', dataIndex: 'Name' },
-            { title: 'Provider', dataIndex: 'Provider', render: (v) => v || 'nomad' },
-            { title: 'Namespace', dataIndex: 'Namespace', render: (v) => v || 'default' },
-            { title: 'Address', dataIndex: 'Address', render: (v, s) => v || (s.Port ? `:${s.Port}` : '-') },
-            { title: 'Port', dataIndex: 'Port', render: (v) => v ?? '-' },
+            { title: t('col.name'), dataIndex: 'Name' },
+            { title: t('col.provider'), dataIndex: 'Provider', render: (v) => v || 'nomad' },
+            { title: t('col.namespace'), dataIndex: 'Namespace', render: (v) => v || 'default' },
+            { title: t('col.address'), dataIndex: 'Address', render: (v, s) => v || (s.Port ? `:${s.Port}` : '-') },
+            { title: t('col.port'), dataIndex: 'Port', render: (v) => v ?? '-' },
             {
-              title: 'Tags',
+              title: t('col.tags'),
               dataIndex: 'Tags',
               render: (tags?: string[]) => (tags ?? []).map((t) => <Tag key={t}>{t}</Tag>),
             },
           ]}
         />
-        {svcs.data?.length === 0 && <Typography.Text type="secondary">No services registered.</Typography.Text>}
+        {svcs.data?.length === 0 && <Typography.Text type="secondary">{t('services.none')}</Typography.Text>}
       </Card>
 
       <Drawer title={detail?.Name} open={!!detail} onClose={() => setDetail(null)} width={560}>

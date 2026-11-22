@@ -190,7 +190,7 @@ export default function JobDetailPage() {
   const deregister = useMutation({
     mutationFn: (purge: boolean) =>
       api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}?purge=${purge}`, 'DELETE'),
-    onSuccess: () => { message.success('job deregistered'); invalidate() },
+    onSuccess: () => { message.success(t('jd.deregDone')); invalidate() },
     onError: (e) => message.error(e.message),
   })
   const dispatch = useMutation({
@@ -199,17 +199,17 @@ export default function JobDetailPage() {
       try { meta = JSON.parse(dispatchMeta || '{}') } catch { throw new Error('meta must be a JSON object') }
       return api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}/dispatch`, 'PUT', { JobID: id, Meta: meta })
     },
-    onSuccess: () => { message.success('job dispatched'); setDispatchOpen(false); invalidate() },
+    onSuccess: () => { message.success(t('jd.dispatchDone')); setDispatchOpen(false); invalidate() },
     onError: (e) => message.error(e.message),
   })
   const scale = useMutation({
     mutationFn: (count: number) =>
       api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}/scale`, 'PUT', { Count: count }),
-    onSuccess: () => { message.success('job scaled'); setScaleOpen(false); invalidate() },
+    onSuccess: () => { message.success(t('jd.scaleDone')); setScaleOpen(false); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
   if (job.isLoading) return <Card loading />
   if (job.isError) return <Card><Alert type="error" message={job.error.message} /></Card>
   const j = job.data!
@@ -234,7 +234,7 @@ export default function JobDetailPage() {
             <Typography.Title level={4} style={{ margin: 0 }}>{j.Name || j.ID}</Typography.Title>
             <Tag color={statusColor(j.Status)}>{j.Status ?? 'unknown'}</Tag>
             {j.Type && <Tag>{j.Type}</Tag>}
-            {j.Dispatched && <Tag color="purple">dispatched</Tag>}
+            {j.Dispatched && <Tag color="purple">{t('jd.dispatchedTag')}</Tag>}
             {j.ParentID && <Tag color="cyan">child of {j.ParentID}</Tag>}
           </Space>
         }

@@ -6,6 +6,7 @@ import { DownloadOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/ic
 import { useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 
 interface AutopilotServer {
@@ -72,6 +73,7 @@ function UsageBar({ used, total, suffix }: { used?: number; total?: number; suff
 }
 
 export default function OperatorPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
 
@@ -97,7 +99,7 @@ export default function OperatorPage() {
       return api.proxySend(clusterId!, '/operator/autopilot/configuration', 'POST', { ...cfg, Enabled: enabled })
     },
     onSuccess: (_d, enabled) => {
-      message.success(`autopilot ${enabled ? 'enabled' : 'disabled'}`)
+      message.success(t(enabled ? 'op.apOn' : 'op.apOff'))
       qc.invalidateQueries({ queryKey: ['op-autopilot-config', clusterId] })
       qc.invalidateQueries({ queryKey: ['op-autopilot-health', clusterId] })
     },
@@ -108,7 +110,7 @@ export default function OperatorPage() {
   const snapshot = useMutation({
     mutationFn: async () => {
       const res = await api.proxyFetch(clusterId!, '/operator/snapshot?region=global')
-      if (!res.ok) throw new Error(`snapshot failed: HTTP ${res.status}`)
+      if (!res.ok) throw new Error(t('op.snapFail').replace('{code}', String(res.status)))
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -117,7 +119,7 @@ export default function OperatorPage() {
       a.click()
       URL.revokeObjectURL(url)
     },
-    onSuccess: () => message.success('snapshot downloaded'),
+    onSuccess: () => message.success(t('op.snapDown')),
     onError: (e) => message.error(e.message),
   })
 
@@ -128,10 +130,10 @@ export default function OperatorPage() {
     mutationFn: (file: File) =>
       api.proxyUpload(clusterId!, '/operator/snapshot?region=global', 'PUT', file),
     onSuccess: () => {
-      message.success('snapshot restore completed')
+      message.success(t('op.restoreDone'))
       setRestoreFile(null)
     },
-    onError: (e) => message.error(`restore failed: ${e.message}`),
+    onError: (e) => message.error(t('op.restoreFail').replace('{err}', e.message)),
   })
 
   const refresh = () => {
@@ -139,7 +141,7 @@ export default function OperatorPage() {
       .forEach((x) => x.refetch())
   }
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   const health = autopilotHealth.data as AutopilotHealth | undefined
   const servers = health?.Servers ?? []
@@ -150,19 +152,19 @@ export default function OperatorPage() {
   return (
     <div className="page">
       <Card
-        title="Operator"
+        title={t('op.title')}
         extra={
           <span>
             <Button size="small" icon={<DownloadOutlined />} loading={snapshot.isPending}
               onClick={() => snapshot.mutate()} style={{ marginRight: 8 }}>
-              Download Snapshot
+              {t('op.downloadSnap')}
             </Button>
             <Button size="small" danger icon={<UploadOutlined />} onClick={() => fileRef.current?.click()} style={{ marginRight: 8 }}>
-              Restore Snapshot
+              {t('op.restoreSnap')}
             </Button>
             <input ref={fileRef} type="file" accept=".snap" style={{ display: 'none' }}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) setRestoreFile(f); e.target.value = '' }} />
-            <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+            <Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
           </span>
         }
       >
@@ -170,54 +172,54 @@ export default function OperatorPage() {
           items={[
             {
               key: 'autopilot',
-              label: 'Autopilot',
+              label: t('op.tabAutopilot'),
               children: (
                 <>
                   <div style={{ marginBottom: 12 }}>
                     <Tag color={autopilotEnabled ? 'green' : 'default'}>
-                      autopilot {autopilotEnabled ? 'enabled' : 'disabled'}
+                      {t(autopilotEnabled ? 'op.apOn' : 'op.apOff')}
                     </Tag>
                     {health?.Healthy != null && (
-                      <Tag color={health.Healthy ? 'green' : 'red'}>health: {health.Healthy ? 'healthy' : 'unhealthy'}</Tag>
+                      <Tag color={health.Healthy ? 'green' : 'red'}>{t('op.healthTag').replace('{v}', t(health.Healthy ? 'op.healthy' : 'op.unhealthy'))}</Tag>
                     )}
                     {health?.FailureTolerance != null && (
-                      <Tag>failure tolerance: {health.FailureTolerance}</Tag>
+                      <Tag>{t('op.failTol').replace('{n}', String(health.FailureTolerance))}</Tag>
                     )}
                     <Popconfirm
-                      title={autopilotEnabled ? 'Disable autopilot?' : 'Enable autopilot?'}
+                      title={t(autopilotEnabled ? 'op.disableQ' : 'op.enableQ')}
                       onConfirm={() => autopilot.mutate(!autopilotEnabled)}
                     >
                       <Button size="small" loading={autopilot.isPending}>
-                        {autopilotEnabled ? 'Disable' : 'Enable'}
+                        {t(autopilotEnabled ? 'nodes.disable' : 'nodes.enable')}
                       </Button>
                     </Popconfirm>
                   </div>
                   {autopilotHealth.isError ? (
-                    <Alert type="warning" showIcon message={autopilotHealth.error instanceof Error ? autopilotHealth.error.message : 'unavailable'} />
+                    <Alert type="warning" showIcon message={autopilotHealth.error instanceof Error ? autopilotHealth.error.message : t('op.unavailable')} />
                   ) : (
                     <>
-                      <Card size="small" title={`Servers (${servers.length})`} style={{ marginBottom: 12 }} loading={autopilotHealth.isLoading}>
+                      <Card size="small" title={t('op.servers').replace('{n}', String(servers.length))} style={{ marginBottom: 12 }} loading={autopilotHealth.isLoading}>
                         <Table<AutopilotServer>
                           rowKey="ID"
                           size="small"
                           pagination={false}
                           dataSource={servers}
                           columns={[
-                            { title: 'Name', dataIndex: 'Name', render: (v, s) => v || s.ID?.slice(0, 8) },
-                            { title: 'Address', dataIndex: 'Address' },
+                            { title: t('col.name'), dataIndex: 'Name', render: (v, s) => v || s.ID?.slice(0, 8) },
+                            { title: t('col.address'), dataIndex: 'Address' },
                             { title: 'Serf', dataIndex: 'SerfStatus', render: (v?: string) => <Tag color={v === 'alive' ? 'green' : 'red'}>{v ?? '-'}</Tag> },
-                            { title: 'Leader', dataIndex: 'Leader', render: (v?: boolean) => v ? <Tag color="gold">leader</Tag> : '-' },
-                            { title: 'Voter', dataIndex: 'Voter', render: (v?: boolean) => v ? 'yes' : 'no' },
-                            { title: 'Healthy', dataIndex: 'Healthy', render: (v?: boolean) => <Tag color={v ? 'green' : 'red'}>{v ? 'yes' : 'no'}</Tag> },
-                            { title: 'Version', dataIndex: 'Version' },
-                            { title: 'Last Contact', dataIndex: 'LastContact' },
-                            { title: 'Stable Since', dataIndex: 'StableSince' },
+                            { title: t('op.leader'), dataIndex: 'Leader', render: (v?: boolean) => v ? <Tag color="gold">{t('op.leader')}</Tag> : '-' },
+                            { title: t('op.voter'), dataIndex: 'Voter', render: (v?: boolean) => (v ? t('clusters.yes') : t('clusters.no')) },
+                            { title: t('op.healthyCol'), dataIndex: 'Healthy', render: (v?: boolean) => <Tag color={v ? 'green' : 'red'}>{v ? t('clusters.yes') : t('clusters.no')}</Tag> },
+                            { title: t('col.version'), dataIndex: 'Version' },
+                            { title: t('op.lastContact'), dataIndex: 'LastContact' },
+                            { title: t('op.stableSince'), dataIndex: 'StableSince' },
                           ]}
                         />
                       </Card>
-                      <Card size="small" title="Configuration" loading={autopilotConfig.isLoading}>
+                      <Card size="small" title={t('op.config')} loading={autopilotConfig.isLoading}>
                         {autopilotConfig.isError ? (
-                          <Alert type="warning" showIcon message={autopilotConfig.error instanceof Error ? autopilotConfig.error.message : 'unavailable'} />
+                          <Alert type="warning" showIcon message={autopilotConfig.error instanceof Error ? autopilotConfig.error.message : t('op.unavailable')} />
                         ) : (
                           <ScalarDescriptions data={autopilotConfig.data} />
                         )}
@@ -229,26 +231,26 @@ export default function OperatorPage() {
             },
             {
               key: 'raft',
-              label: 'Raft',
+              label: t('op.tabRaft'),
               children: (
                 <>
-                  <Card size="small" title="Configuration" style={{ marginBottom: 12 }} loading={raftConfig.isLoading}>
+                  <Card size="small" title={t('op.config')} style={{ marginBottom: 12 }} loading={raftConfig.isLoading}>
                     {raftConfig.isError ? (
-                      <Alert type="warning" showIcon message={raftConfig.error instanceof Error ? raftConfig.error.message : 'unavailable (may be Enterprise-only)'} />
+                      <Alert type="warning" showIcon message={raftConfig.error instanceof Error ? raftConfig.error.message : t('op.unavailEnt')} />
                     ) : (
                       <ScalarDescriptions data={raftConfig.data} />
                     )}
                   </Card>
-                  <Card size="small" title={`Peers (${peerList.length})`} loading={peers.isLoading}>
+                  <Card size="small" title={t('op.peers').replace('{n}', String(peerList.length))} loading={peers.isLoading}>
                     {peers.isError ? (
-                      <Alert type="warning" showIcon message={peers.error instanceof Error ? peers.error.message : 'unavailable'} />
+                      <Alert type="warning" showIcon message={peers.error instanceof Error ? peers.error.message : t('op.unavailable')} />
                     ) : (
                       <Table<string>
                         rowKey={(v) => v}
                         size="small"
                         pagination={false}
                         dataSource={peerList}
-                        columns={[{ title: 'Raft peer address', render: (_: unknown, v: string) => v }]}
+                        columns={[{ title: t('op.peerAddr'), render: (_: unknown, v: string) => v }]}
                       />
                     )}
                   </Card>
@@ -257,11 +259,11 @@ export default function OperatorPage() {
             },
             {
               key: 'scheduler',
-              label: 'Scheduler',
+              label: t('op.tabScheduler'),
               children: (
-                <Card size="small" title="Configuration" loading={schedulerConfig.isLoading}>
+                <Card size="small" title={t('op.config')} loading={schedulerConfig.isLoading}>
                   {schedulerConfig.isError ? (
-                    <Alert type="warning" showIcon message={schedulerConfig.error instanceof Error ? schedulerConfig.error.message : 'unavailable (may be Enterprise-only)'} />
+                    <Alert type="warning" showIcon message={schedulerConfig.error instanceof Error ? schedulerConfig.error.message : t('op.unavailEnt')} />
                   ) : (
                     <ScalarDescriptions data={schedulerConfig.data} />
                   )}
@@ -270,49 +272,49 @@ export default function OperatorPage() {
             },
             {
               key: 'utilization',
-              label: 'Utilization',
+              label: t('op.tabUtil'),
               children: utilization.isError ? (
-                <Alert type="warning" showIcon message={utilization.error instanceof Error ? utilization.error.message : 'unavailable'} />
+                <Alert type="warning" showIcon message={utilization.error instanceof Error ? utilization.error.message : t('op.unavailable')} />
               ) : (
                 <Row gutter={16}>
                   {(util?.NodePoolSummaries ?? []).map((pool) => (
                     <Col span={12} key={pool.NodePool ?? 'default'} style={{ marginBottom: 16 }}>
-                      <Card size="small" title={`Node pool: ${pool.NodePool ?? 'default'}`} loading={utilization.isLoading}>
+                      <Card size="small" title={t('op.nodePool').replace('{name}', pool.NodePool ?? 'default')} loading={utilization.isLoading}>
                         <Table<UtilNode>
                           rowKey={(n) => n.NodeID ?? n.Name ?? ''}
                           size="small"
                           pagination={false}
                           dataSource={pool.Nodes ?? []}
                           columns={[
-                            { title: 'Node', render: (_, n) => n.Name || n.NodeID?.slice(0, 8) },
+                            { title: t('col.node'), render: (_, n) => n.Name || n.NodeID?.slice(0, 8) },
                             { title: 'CPU', width: 170, render: (_, n) => <UsageBar used={n.Allocated?.Cpu?.CpuShares} total={n.Cpu?.CpuShares} suffix="MHz" /> },
-                            { title: 'Memory', width: 170, render: (_, n) => <UsageBar used={n.Allocated?.Memory?.MemoryMB} total={n.Memory?.MemoryMB} suffix="MB" /> },
-                            { title: 'Disk', width: 170, render: (_, n) => <UsageBar used={n.Allocated?.Disk?.DiskMB ?? n.Disk?.UsedMB} total={n.Disk?.DiskMB} suffix="MB" /> },
+                            { title: t('op.memory'), width: 170, render: (_, n) => <UsageBar used={n.Allocated?.Memory?.MemoryMB} total={n.Memory?.MemoryMB} suffix="MB" /> },
+                            { title: t('op.disk'), width: 170, render: (_, n) => <UsageBar used={n.Allocated?.Disk?.DiskMB ?? n.Disk?.UsedMB} total={n.Disk?.DiskMB} suffix="MB" /> },
                           ]}
                         />
                         {pool.Usage && (
                           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                            Pool usage — CPU {pool.Usage.Cpu?.CpuShares ?? 0} MHz · Mem {pool.Usage.Memory?.MemoryMB ?? 0} MB · Disk {pool.Usage.Disk?.DiskMB ?? 0} MB
+                            {t('op.poolUsage').replace('{cpu}', String(pool.Usage.Cpu?.CpuShares ?? 0)).replace('{mem}', String(pool.Usage.Memory?.MemoryMB ?? 0)).replace('{disk}', String(pool.Usage.Disk?.DiskMB ?? 0))}
                           </Typography.Text>
                         )}
                       </Card>
                     </Col>
                   ))}
                   {util && (util.NodePoolSummaries ?? []).length === 0 && !utilization.isLoading && (
-                    <Col span={24}><Card size="small"><Typography.Text type="secondary">No utilization data.</Typography.Text></Card></Col>
+                    <Col span={24}><Card size="small"><Typography.Text type="secondary">{t('op.noUtil')}</Typography.Text></Card></Col>
                   )}
                 </Row>
               ),
             },
             {
               key: 'keyring',
-              label: 'Keyring',
+              label: t('op.tabKeyring'),
               children: (
-                <Card size="small" title={`Keys (${keyringKeys.length})`} loading={keyring.isLoading}>
+                <Card size="small" title={t('op.keys').replace('{n}', String(keyringKeys.length))} loading={keyring.isLoading}>
                   {keyring.isError ? (
-                    <Alert type="warning" showIcon message={keyring.error instanceof Error ? keyring.error.message : 'unavailable (may be Enterprise-only)'} />
+                    <Alert type="warning" showIcon message={keyring.error instanceof Error ? keyring.error.message : t('op.unavailEnt')} />
                   ) : keyringKeys.length === 0 ? (
-                    <Typography.Text type="secondary">No keys.</Typography.Text>
+                    <Typography.Text type="secondary">{t('op.noKeys')}</Typography.Text>
                   ) : (
                     <Table<KeyringKey>
                       rowKey={(k) => k.Name ?? JSON.stringify(k)}
@@ -320,7 +322,7 @@ export default function OperatorPage() {
                       pagination={false}
                       dataSource={keyringKeys}
                       columns={[
-                        { title: 'Name', dataIndex: 'Name', render: (v) => v ?? '-' },
+                        { title: t('col.name'), dataIndex: 'Name', render: (v) => v ?? '-' },
                         ...Object.keys(keyringKeys[0] ?? {})
                           .filter((k) => !['Name', 'CreateIndex', 'ModifyIndex'].includes(k) && typeof keyringKeys[0][k] !== 'object')
                           .slice(0, 4)
@@ -338,21 +340,18 @@ export default function OperatorPage() {
       </Card>
 
       <Modal
-        title="Restore cluster snapshot?"
+        title={t('op.restoreTitle')}
         open={!!restoreFile}
         onCancel={() => setRestoreFile(null)}
         onOk={() => restoreFile && restore.mutate(restoreFile)}
-        okText="Restore"
+        okText={t('op.restore')}
         okButtonProps={{ danger: true, loading: restore.isPending }}
         cancelButtonProps={{ disabled: restore.isPending }}
       >
         <Typography.Paragraph type="danger">
-          This will <strong>overwrite</strong> the cluster's state (jobs, namespaces, quotas,
-          variables, ACL policies) with the contents of the snapshot. Running allocations are
-          not restored. This operation is disruptive — make sure you have a current snapshot
-          before proceeding.
+          {t('op.restoreWarn')}
         </Typography.Paragraph>
-        <Typography.Text>File: {restoreFile?.name} ({restoreFile ? Math.ceil(restoreFile.size / 1024) : 0} KB)</Typography.Text>
+        <Typography.Text>{t('op.fileInfo').replace('{name}', restoreFile?.name ?? '').replace('{size}', String(restoreFile ? Math.ceil(restoreFile.size / 1024) : 0))}</Typography.Text>
       </Modal>
     </div>
   )

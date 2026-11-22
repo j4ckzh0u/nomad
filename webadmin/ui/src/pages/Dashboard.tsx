@@ -97,7 +97,7 @@ export default function DashboardPage() {
             })}
             columns={[
               {
-                title: 'Cluster',
+                title: t('dash.cluster'),
                 render: (_: unknown, r: AggRow) => (
                   <span>
                     {r.cluster.name}

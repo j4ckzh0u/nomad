@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { Button, Input, Select, Space, Typography } from 'antd'
 import { api } from '../api/client'
+import { useI18n } from '../i18n'
 
 // Nomad alloc exec speaks a JSON protocol over websocket:
 //   server -> {"stdout":{"data":"<base64>"}} | {"stderr":{...}} | {"exited":true,"result":{"exit_code":N}}
@@ -27,6 +28,7 @@ function b64decode(b64: string): string {
 }
 
 export default function ExecTerminal({ clusterId, allocId }: { clusterId: string; allocId: string }) {
+  const { t } = useI18n()
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
@@ -83,7 +85,7 @@ export default function ExecTerminal({ clusterId, allocId }: { clusterId: string
     wsRef.current?.close()
     wsRef.current = null
     setConnected(false)
-    setStatus('disconnected')
+    setStatus(t('exec.disconnected'))
   }
 
   const connect = () => {
@@ -94,12 +96,12 @@ export default function ExecTerminal({ clusterId, allocId }: { clusterId: string
       cmd = JSON.parse(cmdJson)
       if (!Array.isArray(cmd) || cmd.some((c) => typeof c !== 'string')) throw new Error('not a string array')
     } catch {
-      setStatus('command must be a JSON array of strings, e.g. ["sh"]')
+      setStatus(t('exec.errCmd'))
       return
     }
     disconnect()
     term.reset()
-    setStatus('connecting…')
+    setStatus(t('exec.connecting'))
 
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const q = new URLSearchParams({
@@ -113,7 +115,7 @@ export default function ExecTerminal({ clusterId, allocId }: { clusterId: string
 
     ws.onopen = () => {
       setConnected(true)
-      setStatus('connected')
+      setStatus(t('exec.connected'))
       ws.send(JSON.stringify({ tty_size: { height: term.rows, width: term.cols } }))
     }
     ws.onmessage = (ev) => {
@@ -129,15 +131,15 @@ export default function ExecTerminal({ clusterId, allocId }: { clusterId: string
       if (frame.exited) {
         term.write(`\r\n\x1b[90m[process exited${frame.result?.exit_code != null ? `, code ${frame.result.exit_code}` : ''}]\x1b[0m\r\n`)
         setConnected(false)
-        setStatus('exited')
+        setStatus(t('exec.exited'))
       }
     }
     ws.onclose = (ev) => {
       if (wsRef.current === ws) wsRef.current = null
       setConnected(false)
-      if (ev.code !== 1000) setStatus(`closed (${ev.code}${ev.reason ? ': ' + ev.reason : ''})`)
+      if (ev.code !== 1000) setStatus(`${t('exec.closed').replace('{code}', String(ev.code))}${ev.reason ? ': ' + ev.reason : ''}`)
     }
-    ws.onerror = () => setStatus('websocket error')
+    ws.onerror = () => setStatus(t('exec.wsErr'))
 
     const onData = term.onData((d) => {
       if (ws.readyState === WebSocket.OPEN) {
@@ -159,7 +161,7 @@ export default function ExecTerminal({ clusterId, allocId }: { clusterId: string
           value={task || undefined}
           onChange={setTask}
           options={tasks.map((t) => ({ value: t, label: t }))}
-          placeholder="task"
+          placeholder={t('exec.taskPh')}
           disabled={connected}
         />
         <Input
@@ -167,12 +169,12 @@ export default function ExecTerminal({ clusterId, allocId }: { clusterId: string
           value={cmdJson}
           onChange={(e) => setCmdJson(e.target.value)}
           disabled={connected}
-          placeholder='command JSON, e.g. ["sh"]'
+          placeholder={t('exec.cmdPh')}
         />
         {connected ? (
-          <Button danger onClick={disconnect}>Disconnect</Button>
+          <Button danger onClick={disconnect}>{t('exec.disconnect')}</Button>
         ) : (
-          <Button type="primary" onClick={connect} disabled={!task}>Connect</Button>
+          <Button type="primary" onClick={connect} disabled={!task}>{t('exec.connect')}</Button>
         )}
         <Typography.Text type="secondary">{status}</Typography.Text>
       </Space>
@@ -181,7 +183,7 @@ export default function ExecTerminal({ clusterId, allocId }: { clusterId: string
         style={{ background: '#0d1117', borderRadius: 6, padding: 4, height: 380 }}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        Runs the command inside the allocation (tty). Requires a shell in the task image.
+        {t('exec.hint')}
       </Typography.Text>
     </div>
   )

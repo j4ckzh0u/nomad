@@ -71,11 +71,11 @@ export default function NodesPage() {
   const eligibility = useMutation({
     mutationFn: ({ id, elig }: { id: string; elig: string }) =>
       api.proxySend(clusterId!, `/node/${id}/eligibility`, 'PUT', { NodeID: id, Eligibility: elig }),
-    onSuccess: () => { message.success('eligibility updated'); invalidate() },
+    onSuccess: () => { message.success(t('nodes.eligDone')); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   const isDraining = (n: Node) => n.Drain?.DesiredTransition === 'drain'
 

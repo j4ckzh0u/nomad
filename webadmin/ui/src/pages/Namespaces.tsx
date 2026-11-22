@@ -4,6 +4,7 @@ import { Button, Card, Form, Input, Modal, Popconfirm, Space, Table, message } f
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface Namespace {
   Name: string
@@ -13,6 +14,7 @@ interface Namespace {
 }
 
 export default function NamespacesPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -28,25 +30,25 @@ export default function NamespacesPage() {
   const create = useMutation({
     mutationFn: (v: { Name: string; Description?: string }) =>
       api.proxySend(clusterId!, '/namespace', 'PUT', v),
-    onSuccess: () => { message.success('namespace created'); setOpen(false); form.resetFields(); invalidate() },
+    onSuccess: () => { message.success(t('namespaces.created')); setOpen(false); form.resetFields(); invalidate() },
     onError: (e) => message.error(e.message),
   })
   const remove = useMutation({
     mutationFn: (name: string) => api.proxySend(clusterId!, `/namespace/${encodeURIComponent(name)}`, 'DELETE'),
-    onSuccess: () => { message.success('namespace deleted'); invalidate() },
+    onSuccess: () => { message.success(t('namespaces.deleted')); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   return (
     <div className="page">
       <Card
-        title="Namespaces"
+        title={t('namespaces.title')}
         extra={
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={invalidate}>Refresh</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Create</Button>
+            <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{t('common.create')}</Button>
           </Space>
         }
       >
@@ -57,25 +59,25 @@ export default function NamespacesPage() {
           dataSource={nss.data ?? []}
           pagination={false}
           columns={[
-            { title: 'Name', dataIndex: 'Name' },
-            { title: 'Description', dataIndex: 'Description', render: (v) => v || '-' },
-            { title: 'Quota', dataIndex: 'Quota', render: (v) => v || '-' },
+            { title: t('col.name'), dataIndex: 'Name' },
+            { title: t('col.description'), dataIndex: 'Description', render: (v) => v || '-' },
+            { title: t('col.quota'), dataIndex: 'Quota', render: (v) => v || '-' },
             {
-              title: 'Actions',
+              title: t('col.actions'),
               render: (_, n) =>
                 n.Name === 'default' || n.Name === 'prod' ? null : (
-                  <Popconfirm title={`Delete namespace ${n.Name}?`} onConfirm={() => remove.mutate(n.Name)}>
-                    <Button size="small" danger>Delete</Button>
+                  <Popconfirm title={t('namespaces.deleteQ').replace('{name}', n.Name)} onConfirm={() => remove.mutate(n.Name)}>
+                    <Button size="small" danger>{t('common.delete')}</Button>
                   </Popconfirm>
                 ),
             },
           ]}
         />
       </Card>
-      <Modal title="Create Namespace" open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
+      <Modal title={t('namespaces.createTitle')} open={open} onCancel={() => setOpen(false)} onOk={() => form.submit()} confirmLoading={create.isPending}>
         <Form form={form} layout="vertical" onFinish={(v) => create.mutate({ Name: v.Name, Description: v.Description })}>
-          <Form.Item name="Name" label="Name" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="Description" label="Description"><Input /></Form.Item>
+          <Form.Item name="Name" label={t('col.name')} rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="Description" label={t('col.description')}><Input /></Form.Item>
         </Form>
       </Modal>
     </div>

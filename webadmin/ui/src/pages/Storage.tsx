@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface Volume {
   ID: string
@@ -57,6 +58,7 @@ function fmtBytes(n?: number) {
 }
 
 export default function StoragePage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [detail, setDetail] = useState<unknown>(null)
@@ -103,18 +105,18 @@ export default function StoragePage() {
   const register = useMutation({
     mutationFn: () => {
       let body: unknown
-      try { body = JSON.parse(regJson) } catch { throw new Error('invalid JSON') }
+      try { body = JSON.parse(regJson) } catch { throw new Error(t('stor.badJson')) }
       const path = regOpen === 'host' ? '/volume/host/register' : '/volumes'
       return api.proxySend(clusterId!, path, 'POST', body)
     },
-    onSuccess: () => { message.success('volume registered'); setRegOpen(''); invalidate() },
+    onSuccess: () => { message.success(t('stor.regDone')); setRegOpen(''); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
   const csiOp = useMutation({
     mutationFn: ({ id, op }: { id: string; op: 'create' | 'delete' | 'detach' }) =>
       api.proxySend(clusterId!, `/volume/csi/${encodeURIComponent(id)}/${op}`, op === 'create' ? 'PUT' : 'DELETE'),
-    onSuccess: (_d, v) => { message.success(`volume ${v.op} requested`); invalidate() },
+    onSuccess: (_d, v) => { message.success(t('stor.volOp').replace('{op}', v.op)); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
@@ -125,7 +127,7 @@ export default function StoragePage() {
         try {
           parameters = JSON.parse(snapForm.parameters)
         } catch {
-          throw new Error('parameters must be a JSON object')
+          throw new Error(t('stor.badParams'))
         }
       }
       return api.proxySend(clusterId!, '/volumes/snapshot', 'POST', {
@@ -138,7 +140,7 @@ export default function StoragePage() {
       })
     },
     onSuccess: () => {
-      message.success('snapshot create requested')
+      message.success(t('stor.snapCreateReq'))
       setSnapCreateOpen(false)
       setSnapForm({ plugin_id: '', volume_id: '', name: '', parameters: '' })
       invalidate()
@@ -153,45 +155,45 @@ export default function StoragePage() {
         `/volumes/snapshot?plugin_id=${encodeURIComponent(s.PluginID ?? '')}&snapshot_id=${encodeURIComponent(s.ID)}`,
         'DELETE',
       ),
-    onSuccess: () => { message.success('snapshot delete requested'); invalidate() },
+    onSuccess: () => { message.success(t('stor.snapDelReq')); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
   const deregister = useMutation({
     mutationFn: ({ kind, id }: { kind: 'csi' | 'host'; id: string }) =>
       api.proxySend(clusterId!, `/volume/${kind}/${encodeURIComponent(id)}`, 'DELETE'),
-    onSuccess: () => { message.success('volume deregistered'); invalidate() },
+    onSuccess: () => { message.success(t('stor.deregDone')); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   const volColumns = (kind: 'csi' | 'host') => [
-    { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-    { title: 'Name', dataIndex: 'Name', render: (v?: string) => v || '-' },
-    { title: 'Plugin', dataIndex: 'PluginID', render: (v?: string) => v || '-' },
-    { title: 'Namespace', dataIndex: 'Namespace', render: (v?: string) => v || 'default' },
-    { title: 'Min', render: (_: unknown, r: Volume) => fmtBytes(r.CapacityMinBytes) },
-    { title: 'Max', render: (_: unknown, r: Volume) => fmtBytes(r.CapacityMaxBytes) },
+    { title: t('col.id'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+    { title: t('col.name'), dataIndex: 'Name', render: (v?: string) => v || '-' },
+    { title: t('stor.plugin'), dataIndex: 'PluginID', render: (v?: string) => v || '-' },
+    { title: t('col.namespace'), dataIndex: 'Namespace', render: (v?: string) => v || 'default' },
+    { title: t('stor.min'), render: (_: unknown, r: Volume) => fmtBytes(r.CapacityMinBytes) },
+    { title: t('stor.max'), render: (_: unknown, r: Volume) => fmtBytes(r.CapacityMaxBytes) },
     {
       title: '',
       render: (_: unknown, r: Volume) => (
         <span onClick={(e) => e.stopPropagation()}>
           {kind === 'csi' && (
             <>
-              <Popconfirm title={`Create volume ${r.ID} on the CSI plugin?`} onConfirm={() => csiOp.mutate({ id: r.ID, op: 'create' })}>
-                <Button size="small" style={{ marginRight: 4 }}>Create</Button>
+              <Popconfirm title={t('stor.createQ').replace('{id}', r.ID)} onConfirm={() => csiOp.mutate({ id: r.ID, op: 'create' })}>
+                <Button size="small" style={{ marginRight: 4 }}>{t('common.create')}</Button>
               </Popconfirm>
-              <Popconfirm title={`Delete volume ${r.ID} data? Irreversible.`} onConfirm={() => csiOp.mutate({ id: r.ID, op: 'delete' })}>
-                <Button size="small" danger style={{ marginRight: 4 }}>Wipe</Button>
+              <Popconfirm title={t('stor.wipeQ').replace('{id}', r.ID)} onConfirm={() => csiOp.mutate({ id: r.ID, op: 'delete' })}>
+                <Button size="small" danger style={{ marginRight: 4 }}>{t('stor.wipe')}</Button>
               </Popconfirm>
             </>
           )}
           <Popconfirm
-            title={`Deregister volume ${r.ID}?`}
+            title={t('stor.deregQ').replace('{id}', r.ID)}
             onConfirm={() => deregister.mutate({ kind, id: r.ID })}
           >
-            <Button size="small" danger>Delete</Button>
+            <Button size="small" danger>{t('common.delete')}</Button>
           </Popconfirm>
         </span>
       ),
@@ -201,12 +203,12 @@ export default function StoragePage() {
   return (
     <div className="page">
       <Card
-        title="Storage"
+        title={t('stor.title')}
         extra={
           <span>
-            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('csi'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "Type": "csi",\n  "PluginID": "",\n  "CapacityMinBytes": 0,\n  "CapacityMaxBytes": 0,\n  "Constraints": null,\n  "Secrets": {}\n}\n') }}>Register CSI</Button>{' '}
-            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('host'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "NodeID": "",\n  "Path": "",\n  "CapacityBytes": 0,\n  "Constraints": null\n}\n') }}>Register Host</Button>{' '}
-            <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
+            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('csi'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "Type": "csi",\n  "PluginID": "",\n  "CapacityMinBytes": 0,\n  "CapacityMaxBytes": 0,\n  "Constraints": null,\n  "Secrets": {}\n}\n') }}>{t('stor.regCsi')}</Button>{' '}
+            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('host'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "NodeID": "",\n  "Path": "",\n  "CapacityBytes": 0,\n  "Constraints": null\n}\n') }}>{t('stor.regHost')}</Button>{' '}
+            <Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
           </span>
         }
       >
@@ -214,7 +216,7 @@ export default function StoragePage() {
           items={[
             {
               key: 'csi',
-              label: `CSI Volumes${csi.data ? ` (${csi.data.length})` : ''}`,
+              label: `${t('stor.csi')}${csi.data ? ` (${csi.data.length})` : ''}`,
               children: (
                 <Table<Volume>
                   rowKey="ID"
@@ -222,14 +224,14 @@ export default function StoragePage() {
                   loading={csi.isLoading}
                   dataSource={csi.data ?? []}
                   pagination={{ pageSize: 20 }}
-                  onRow={(v) => ({ onClick: () => { setDetail(v); setDetailTitle('CSI Volume') }, style: { cursor: 'pointer' } })}
+                  onRow={(v) => ({ onClick: () => { setDetail(v); setDetailTitle(t('stor.csiTitle')) }, style: { cursor: 'pointer' } })}
                   columns={volColumns('csi')}
                 />
               ),
             },
             {
               key: 'host',
-              label: `Host Volumes${host.data ? ` (${host.data.length})` : ''}`,
+              label: `${t('stor.host')}${host.data ? ` (${host.data.length})` : ''}`,
               children: (
                 <Table<Volume>
                   rowKey="ID"
@@ -237,14 +239,14 @@ export default function StoragePage() {
                   loading={host.isLoading}
                   dataSource={host.data ?? []}
                   pagination={{ pageSize: 20 }}
-                  onRow={(v) => ({ onClick: () => { setDetail(v); setDetailTitle('Host Volume') }, style: { cursor: 'pointer' } })}
+                  onRow={(v) => ({ onClick: () => { setDetail(v); setDetailTitle(t('stor.hostTitle')) }, style: { cursor: 'pointer' } })}
                   columns={volColumns('host')}
                 />
               ),
             },
             {
               key: 'claims',
-              label: `Claims${claims.data ? ` (${claims.data.length})` : ''}`,
+              label: `${t('stor.claims')}${claims.data ? ` (${claims.data.length})` : ''}`,
               children: (
                 <Table<VolumeClaim>
                   rowKey="ID"
@@ -253,24 +255,24 @@ export default function StoragePage() {
                   dataSource={claims.data ?? []}
                   pagination={{ pageSize: 20 }}
                   columns={[
-                    { title: 'Claim ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-                    { title: 'Volume', dataIndex: 'VolumeID', render: (v?: string) => (v ?? '-').slice(0, 8) },
-                    { title: 'Job', dataIndex: 'JobID', render: (v?: string) => v || '-' },
-                    { title: 'Alloc', dataIndex: 'AllocID', render: (v?: string) => (v ?? '-').slice(0, 8) },
+                    { title: t('stor.claimId'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+                    { title: t('stor.volume'), dataIndex: 'VolumeID', render: (v?: string) => (v ?? '-').slice(0, 8) },
+                    { title: t('col.job'), dataIndex: 'JobID', render: (v?: string) => v || '-' },
+                    { title: t('stor.alloc'), dataIndex: 'AllocID', render: (v?: string) => (v ?? '-').slice(0, 8) },
                   ]}
                 />
               ),
             },
             {
               key: 'snapshots',
-              label: `Snapshots${snapshots.data?.Snapshots ? ` (${snapshots.data.Snapshots.length})` : ''}`,
+              label: `${t('stor.snapshots')}${snapshots.data?.Snapshots ? ` (${snapshots.data.Snapshots.length})` : ''}`,
               children: (
                 <>
                   <div style={{ marginBottom: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
                     <Select
                       allowClear
                       showSearch
-                      placeholder="Filter by plugin ID"
+                      placeholder={t('stor.pluginPh')}
                       style={{ width: 280 }}
                       value={snapPlugin || undefined}
                       onChange={(v) => setSnapPlugin(v ?? '')}
@@ -278,7 +280,7 @@ export default function StoragePage() {
                         .map((p) => ({ value: p, label: p }))}
                     />
                     <Button size="small" icon={<PlusOutlined />} onClick={() => setSnapCreateOpen(true)}>
-                      Create Snapshot
+                      {t('stor.createSnap')}
                     </Button>
                   </div>
                   <Table<Snapshot>
@@ -287,23 +289,23 @@ export default function StoragePage() {
                     loading={snapshots.isLoading}
                     dataSource={snapshots.data?.Snapshots ?? []}
                     pagination={{ pageSize: 20 }}
-                    onRow={(s) => ({ onClick: () => { setDetail(s); setDetailTitle('Snapshot') }, style: { cursor: 'pointer' } })}
+                    onRow={(s) => ({ onClick: () => { setDetail(s); setDetailTitle(t('stor.snapTitle2')) }, style: { cursor: 'pointer' } })}
                     columns={[
-                      { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-                      { title: 'Plugin', dataIndex: 'PluginID', render: (v?: string) => v || '-' },
-                      { title: 'Volume', dataIndex: 'SourceVolumeID', render: (v?: string) => (v ?? '-').slice(0, 8) },
-                      { title: 'Name', dataIndex: 'Name', render: (v?: string) => v || '-' },
-                      { title: 'Size', dataIndex: 'SizeBytes', render: fmtBytes },
+                      { title: t('col.id'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+                      { title: t('stor.plugin'), dataIndex: 'PluginID', render: (v?: string) => v || '-' },
+                      { title: t('stor.volume'), dataIndex: 'SourceVolumeID', render: (v?: string) => (v ?? '-').slice(0, 8) },
+                      { title: t('col.name'), dataIndex: 'Name', render: (v?: string) => v || '-' },
+                      { title: t('stor.size'), dataIndex: 'SizeBytes', render: fmtBytes },
                       {
-                        title: 'Ready',
+                        title: t('stor.ready'),
                         dataIndex: 'IsReady',
-                        render: (v?: boolean) => (v ? 'yes' : 'no'),
+                        render: (v?: boolean) => (v ? t('clusters.yes') : t('clusters.no')),
                       },
                       {
                         title: '',
                         render: (_, s) => (
-                          <Popconfirm title={`Delete snapshot ${s.ID.slice(0, 8)}?`} onConfirm={() => snapshotDelete.mutate(s)}>
-                            <Button size="small" danger onClick={(e) => e.stopPropagation()}>Delete</Button>
+                          <Popconfirm title={t('stor.snapDelQ').replace('{id}', s.ID.slice(0, 8))} onConfirm={() => snapshotDelete.mutate(s)}>
+                            <Button size="small" danger onClick={(e) => e.stopPropagation()}>{t('common.delete')}</Button>
                           </Popconfirm>
                         ),
                       },
@@ -322,19 +324,19 @@ export default function StoragePage() {
       </Drawer>
 
       <Modal
-        title={regOpen === 'host' ? 'Register Host Volume' : 'Register CSI Volume'}
+        title={regOpen === 'host' ? t('stor.regHostTitle') : t('stor.regCsiTitle')}
         open={regOpen !== ''}
         onCancel={() => setRegOpen('')}
         onOk={() => register.mutate()}
         confirmLoading={register.isPending}
         width={640}
       >
-        <p>Volume JSON (see Nomad docs for schema):</p>
+        <p>{t('stor.regHint')}</p>
         <Input.TextArea rows={14} value={regJson} onChange={(e) => setRegJson(e.target.value)} style={{ fontFamily: 'monospace' }} />
       </Modal>
 
       <Modal
-        title="Create CSI Snapshot"
+        title={t('stor.snapCreateTitle')}
         open={snapCreateOpen}
         onCancel={() => setSnapCreateOpen(false)}
         onOk={() => snapshotCreate.mutate()}
@@ -343,7 +345,7 @@ export default function StoragePage() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
-            <div style={{ marginBottom: 4 }}>Plugin ID</div>
+            <div style={{ marginBottom: 4 }}>{t('stor.plugin')} ID</div>
             <Select
               showSearch
               style={{ width: '100%' }}
@@ -355,7 +357,7 @@ export default function StoragePage() {
             />
           </div>
           <div>
-            <div style={{ marginBottom: 4 }}>Source Volume</div>
+            <div style={{ marginBottom: 4 }}>{t('stor.srcVol')}</div>
             <Select
               showSearch
               style={{ width: '100%' }}
@@ -368,11 +370,11 @@ export default function StoragePage() {
             />
           </div>
           <div>
-            <div style={{ marginBottom: 4 }}>Snapshot name (optional hint to plugin)</div>
+            <div style={{ marginBottom: 4 }}>{t('stor.snapName')}</div>
             <Input value={snapForm.name} onChange={(e) => setSnapForm((f) => ({ ...f, name: e.target.value }))} />
           </div>
           <div>
-            <div style={{ marginBottom: 4 }}>Parameters (JSON object, optional)</div>
+            <div style={{ marginBottom: 4 }}>{t('stor.params')}</div>
             <Input.TextArea
               rows={3}
               value={snapForm.parameters}

@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface ACLEntry {
   Name?: string
@@ -26,6 +27,7 @@ function MaskedCell({ v }: { v: unknown }) {
 }
 
 export default function ACLPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const [detail, setDetail] = useState<{ title: string; data: unknown } | null>(null)
 
@@ -46,26 +48,26 @@ export default function ACLPage() {
   })
 
   const refresh = () => { tokens.refetch(); policies.refetch(); roles.refetch() }
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   const err = (q: { isError: boolean; error: unknown }) =>
     q.isError ? (
       <Typography.Text type="warning">
-        {q.error instanceof Error ? q.error.message : 'request failed'} (may require ACL enabled / Enterprise)
+        {q.error instanceof Error ? q.error.message : t('sentinel.reqFail')} {t('acl.entHint')}
       </Typography.Text>
     ) : null
 
   return (
     <div className="page">
       <Card
-        title="ACL"
-        extra={<Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>}
+        title={t('acl.title')}
+        extra={<Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>}
       >
         <Tabs
           items={[
             {
               key: 'tokens',
-              label: 'Tokens',
+              label: t('acl.tokens'),
               children: (
                 <>
                   {err(tokens)}
@@ -75,15 +77,15 @@ export default function ACLPage() {
                     loading={tokens.isLoading}
                     dataSource={tokens.data ?? []}
                     pagination={{ pageSize: 20 }}
-                    onRow={(t) => ({ onClick: () => setDetail({ title: 'Token', data: t }), style: { cursor: 'pointer' } })}
+                    onRow={(r) => ({ onClick: () => setDetail({ title: t('acl.token'), data: r }), style: { cursor: 'pointer' } })}
                     columns={[
-                      { title: 'Name', dataIndex: 'Name', render: (v) => v || '-' },
-                      { title: 'Type', dataIndex: 'Type', render: (v) => v || '-' },
-                      { title: 'Global', dataIndex: 'Global', render: (v) => v ? <Tag color="blue">global</Tag> : '-' },
+                      { title: t('col.name'), dataIndex: 'Name', render: (v) => v || '-' },
+                      { title: t('col.type'), dataIndex: 'Type', render: (v) => v || '-' },
+                      { title: t('acl.global'), dataIndex: 'Global', render: (v) => v ? <Tag color="blue">{t('acl.global')}</Tag> : '-' },
                       {
-                        title: 'Expires',
+                        title: t('acl.expires'),
                         dataIndex: 'ExpirationTime',
-                        render: (t?: number) => (t ? new Date(t * 1000).toLocaleString() : 'never'),
+                        render: (exp?: number) => (exp ? new Date(exp * 1000).toLocaleString() : t('acl.never')),
                       },
                     ]}
                   />
@@ -92,7 +94,7 @@ export default function ACLPage() {
             },
             {
               key: 'policies',
-              label: 'Policies',
+              label: t('acl.policies'),
               children: (
                 <>
                   {err(policies)}
@@ -102,11 +104,11 @@ export default function ACLPage() {
                     loading={policies.isLoading}
                     dataSource={policies.data ?? []}
                     pagination={{ pageSize: 20 }}
-                    onRow={(t) => ({ onClick: () => setDetail({ title: 'Policy', data: t }), style: { cursor: 'pointer' } })}
+                    onRow={(r) => ({ onClick: () => setDetail({ title: t('acl.policy'), data: r }), style: { cursor: 'pointer' } })}
                     columns={[
-                      { title: 'Name', dataIndex: 'Name' },
-                      { title: 'Description', dataIndex: 'Description', render: (v) => v || '-' },
-                      { title: 'Rules', render: (_, t) => <MaskedCell v={t.Rules} /> },
+                      { title: t('col.name'), dataIndex: 'Name' },
+                      { title: t('col.description'), dataIndex: 'Description', render: (v) => v || '-' },
+                      { title: t('acl.rules'), render: (_, t) => <MaskedCell v={t.Rules} /> },
                     ]}
                   />
                 </>
@@ -114,7 +116,7 @@ export default function ACLPage() {
             },
             {
               key: 'roles',
-              label: 'Roles',
+              label: t('acl.roles'),
               children: (
                 <>
                   {err(roles)}
@@ -124,11 +126,11 @@ export default function ACLPage() {
                     loading={roles.isLoading}
                     dataSource={roles.data ?? []}
                     pagination={{ pageSize: 20 }}
-                    onRow={(t) => ({ onClick: () => setDetail({ title: 'Role', data: t }), style: { cursor: 'pointer' } })}
+                    onRow={(r) => ({ onClick: () => setDetail({ title: t('acl.role'), data: r }), style: { cursor: 'pointer' } })}
                     columns={[
-                      { title: 'Name', dataIndex: 'Name' },
-                      { title: 'Description', dataIndex: 'Description', render: (v) => v || '-' },
-                      { title: 'Policies', render: (_, t) => <MaskedCell v={t.Policies} /> },
+                      { title: t('col.name'), dataIndex: 'Name' },
+                      { title: t('col.description'), dataIndex: 'Description', render: (v) => v || '-' },
+                      { title: t('acl.policiesCol'), render: (_, t) => <MaskedCell v={t.Policies} /> },
                     ]}
                   />
                 </>

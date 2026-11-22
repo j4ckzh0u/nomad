@@ -5,8 +5,10 @@ import {
 } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api, type UserWithRoles } from '../api/client'
+import { useI18n } from '../i18n'
 
 export default function UsersPage() {
+  const { t } = useI18n()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [editingRoles, setEditingRoles] = useState<{ user: UserWithRoles; clusterId: string } | null>(null)
@@ -25,38 +27,38 @@ export default function UsersPage() {
   const create = useMutation({
     mutationFn: (v: { username: string; password: string; display_name?: string; roles?: string[] }) =>
       api.createUser(v),
-    onSuccess: () => { message.success('user created'); setOpen(false); form.resetFields(); invalidate() },
+    onSuccess: () => { message.success(t('users.created')); setOpen(false); form.resetFields(); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
   const del = useMutation({
     mutationFn: (id: number) => api.deleteUser(id),
-    onSuccess: () => { message.success('user deleted'); invalidate() },
+    onSuccess: () => { message.success(t('users.deleted')); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
   const status = useMutation({
     mutationFn: ({ id, s }: { id: number; s: 'active' | 'disabled' }) => api.setUserStatus(id, s),
-    onSuccess: () => { message.success('status updated'); invalidate() },
+    onSuccess: () => { message.success(t('users.statusUpdated')); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
   const saveRoles = useMutation({
     mutationFn: ({ id, roles, clusterId }: { id: number; roles: string[]; clusterId: string }) =>
       api.setUserRoles(id, roles, clusterId),
-    onSuccess: () => { message.success('roles updated'); setEditingRoles(null); invalidate() },
+    onSuccess: () => { message.success(t('users.rolesUpdated')); setEditingRoles(null); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
   return (
     <div className="page">
       <Card
-        title="Users"
+        title={t('users.title')}
         extra={
           <Space>
-            <Button icon={<ReloadOutlined />} onClick={invalidate}>Refresh</Button>
+            <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
             <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setOpen(true) }}>
-              Add User
+              {t('users.add')}
             </Button>
           </Space>
         }
@@ -68,10 +70,10 @@ export default function UsersPage() {
           dataSource={users.data ?? []}
           pagination={false}
           columns={[
-            { title: 'Username', dataIndex: 'username' },
-            { title: 'Display Name', dataIndex: 'display_name', render: (v) => v || '-' },
+            { title: t('users.username'), dataIndex: 'username' },
+            { title: t('users.displayName'), dataIndex: 'display_name', render: (v) => v || '-' },
             {
-              title: 'Roles',
+              title: t('users.roles'),
               dataIndex: 'role_assignments',
               render: (rs: { role: string; cluster_id?: string }[]) =>
                 rs.map((r) => (
@@ -81,19 +83,19 @@ export default function UsersPage() {
                 )),
             },
             {
-              title: 'Status',
+              title: t('col.status'),
               dataIndex: 'status',
               render: (s: string, u) => (
                 <Switch
                   checked={s === 'active'}
-                  checkedChildren="active"
-                  unCheckedChildren="disabled"
+                  checkedChildren={t('users.active')}
+                  unCheckedChildren={t('users.disabled')}
                   onChange={(c) => status.mutate({ id: u.id, s: c ? 'active' : 'disabled' })}
                 />
               ),
             },
             {
-              title: 'Actions',
+              title: t('col.actions'),
               render: (_, u) => (
                 <Space>
                   <Button
@@ -104,10 +106,10 @@ export default function UsersPage() {
                       roleForm.setFieldsValue({ cluster_id: '', roles: globalRoles })
                     }}
                   >
-                    Roles
+                    {t('users.roles')}
                   </Button>
-                  <Popconfirm title="Delete this user?" onConfirm={() => del.mutate(u.id)}>
-                    <Button size="small" danger>Delete</Button>
+                  <Popconfirm title={t('users.deleteQ')} onConfirm={() => del.mutate(u.id)}>
+                    <Button size="small" danger>{t('common.delete')}</Button>
                   </Popconfirm>
                 </Space>
               ),
@@ -117,30 +119,30 @@ export default function UsersPage() {
       </Card>
 
       <Modal
-        title="Add User"
+        title={t('users.add')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => form.submit()}
         confirmLoading={create.isPending}
       >
         <Form form={form} layout="vertical" onFinish={(v) => create.mutate(v)}>
-          <Form.Item name="username" label="Username" rules={[{ required: true }]}>
+          <Form.Item name="username" label={t('users.username')} rules={[{ required: true }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="display_name" label="Display Name">
+          <Form.Item name="display_name" label={t('users.displayName')}>
             <Input />
           </Form.Item>
-          <Form.Item name="password" label="Password" rules={[{ required: true, min: 6 }]}>
+          <Form.Item name="password" label={t('users.password')} rules={[{ required: true, min: 6 }]}>
             <Input.Password autoComplete="new-password" />
           </Form.Item>
-          <Form.Item name="roles" label="Roles">
+          <Form.Item name="roles" label={t('users.roles')}>
             <Select mode="multiple" options={roleNames.map((n) => ({ value: n, label: n }))} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`Roles — ${editingRoles?.user.username ?? ''}`}
+        title={t('users.rolesTitle').replace('{name}', editingRoles?.user.username ?? '')}
         open={!!editingRoles}
         onCancel={() => setEditingRoles(null)}
         onOk={() => roleForm.submit()}
@@ -158,19 +160,19 @@ export default function UsersPage() {
             })
           }
         >
-          <Form.Item name="cluster_id" label="Scope">
+          <Form.Item name="cluster_id" label={t('users.scope')}>
             <Select
               options={[
-                { value: '', label: 'Global (all clusters)' },
+                { value: '', label: t('users.globalScope') },
                 ...(clusters.data ?? []).map((c) => ({ value: c.id, label: c.name })),
               ]}
             />
           </Form.Item>
-          <Form.Item name="roles" label="Roles">
+          <Form.Item name="roles" label={t('users.roles')}>
             <Select mode="multiple" options={roleNames.map((n) => ({ value: n, label: n }))} />
           </Form.Item>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Saving replaces the role set for the selected scope only.
+            {t('users.scopeHint')}
           </Typography.Text>
         </Form>
       </Modal>

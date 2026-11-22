@@ -6,6 +6,7 @@ import {
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface VariableStub {
   Path: string
@@ -23,6 +24,7 @@ interface Variable {
 }
 
 export default function VariablesPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [prefix, setPrefix] = useState('')
@@ -39,12 +41,12 @@ export default function VariablesPage() {
 
   const save = useMutation({
     mutationFn: (v: Variable) => api.proxySend(clusterId!, `/var/${encodeURIComponent(v.Path)}`, 'PUT', v),
-    onSuccess: () => { message.success('variable saved'); setEditing(null); invalidate() },
+    onSuccess: () => { message.success(t('vars.saved')); setEditing(null); invalidate() },
     onError: (e) => message.error(e.message),
   })
   const remove = useMutation({
     mutationFn: (path: string) => api.proxySend(clusterId!, `/var/${encodeURIComponent(path)}`, 'DELETE'),
-    onSuccess: () => { message.success('variable deleted'); invalidate() },
+    onSuccess: () => { message.success(t('vars.deleted')); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
@@ -54,7 +56,7 @@ export default function VariablesPage() {
       setEditing(v)
       form.setFieldsValue({ path: v.Path, items: Object.entries(v.Items ?? {}).map(([key, value]) => ({ key, value })) })
     } catch (e) {
-      message.error(e instanceof Error ? e.message : 'load failed')
+      message.error(e instanceof Error ? e.message : t('vars.loadFail'))
     }
   }
 
@@ -62,25 +64,25 @@ export default function VariablesPage() {
     try {
       setViewing(await api.proxy<Variable>(clusterId!, `/var/${encodeURIComponent(path)}`))
     } catch (e) {
-      message.error(e instanceof Error ? e.message : 'load failed')
+      message.error(e instanceof Error ? e.message : t('vars.loadFail'))
     }
   }
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   return (
     <div className="page">
       <Card
-        title="Variables"
+        title={t('vars.title')}
         extra={
           <Space>
             <Input.Search
-              placeholder="prefix filter"
+              placeholder={t('vars.prefixPh')}
               allowClear
               style={{ width: 240 }}
               onSearch={setPrefix}
             />
-            <Button icon={<ReloadOutlined />} onClick={invalidate}>Refresh</Button>
+            <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -89,7 +91,7 @@ export default function VariablesPage() {
                 form.setFieldsValue({ path: prefix || 'app/config', items: [] })
               }}
             >
-              New
+              {t('common.new')}
             </Button>
           </Space>
         }
@@ -101,16 +103,16 @@ export default function VariablesPage() {
           dataSource={vars.data ?? []}
           pagination={{ pageSize: 30 }}
           columns={[
-            { title: 'Path', dataIndex: 'Path' },
-            { title: 'Namespace', dataIndex: 'Namespace', render: (v) => v || 'default' },
+            { title: t('col.path'), dataIndex: 'Path' },
+            { title: t('col.namespace'), dataIndex: 'Namespace', render: (v) => v || 'default' },
             {
-              title: 'Actions',
+              title: t('col.actions'),
               render: (_, v) => (
                 <Space>
-                  <Button size="small" onClick={() => view(v.Path)}>View</Button>
-                  <Button size="small" onClick={() => openEdit(v.Path)}>Edit</Button>
-                  <Popconfirm title={`Delete ${v.Path}?`} onConfirm={() => remove.mutate(v.Path)}>
-                    <Button size="small" danger>Delete</Button>
+                  <Button size="small" onClick={() => view(v.Path)}>{t('common.view')}</Button>
+                  <Button size="small" onClick={() => openEdit(v.Path)}>{t('common.edit')}</Button>
+                  <Popconfirm title={t('vars.deleteQ').replace('{path}', v.Path)} onConfirm={() => remove.mutate(v.Path)}>
+                    <Button size="small" danger>{t('common.delete')}</Button>
                   </Popconfirm>
                 </Space>
               ),
@@ -120,7 +122,7 @@ export default function VariablesPage() {
       </Card>
 
       <Modal
-        title={viewing ? `Variable — ${viewing.Path}` : ''}
+        title={viewing ? t('vars.viewTitle').replace('{path}', viewing.Path) : ''}
         open={!!viewing}
         footer={null}
         onCancel={() => setViewing(null)}
@@ -132,14 +134,14 @@ export default function VariablesPage() {
           dataSource={Object.entries(viewing?.Items ?? {}).map(([Key, Value]) => ({ Key, Value }))}
           pagination={false}
           columns={[
-            { title: 'Key', dataIndex: 'Key' },
-            { title: 'Value', dataIndex: 'Value', render: (v: string) => <code>{v}</code> },
+            { title: t('col.key'), dataIndex: 'Key' },
+            { title: t('col.value'), dataIndex: 'Value', render: (v: string) => <code>{v}</code> },
           ]}
         />
       </Modal>
 
       <Modal
-        title={editing?.ModifyIndex ? `Edit Variable — ${editing.Path}` : "New Variable"}
+        title={editing?.ModifyIndex ? t('vars.editTitle').replace('{path}', editing.Path) : t('vars.newTitle')}
         open={!!editing}
         onCancel={() => setEditing(null)}
         onOk={() => form.submit()}
@@ -157,7 +159,7 @@ export default function VariablesPage() {
             })
           }
         >
-          <Form.Item name="path" label="Path" rules={[{ required: true }]}>
+          <Form.Item name="path" label={t('col.path')} rules={[{ required: true }]}>
             <Input placeholder="app/config" disabled={!!editing?.ModifyIndex} />
           </Form.Item>
           <Form.List name="items">
@@ -166,15 +168,15 @@ export default function VariablesPage() {
                 {fields.map((f) => (
                   <Space key={f.key} style={{ display: 'flex', marginBottom: 8 }} align="baseline">
                     <Form.Item name={[f.name, 'key']} rules={[{ required: true }]} noStyle>
-                      <Input placeholder="key" style={{ width: 200 }} />
+                      <Input placeholder={t('col.key')} style={{ width: 200 }} />
                     </Form.Item>
                     <Form.Item name={[f.name, 'value']} noStyle>
-                      <Input placeholder="value" style={{ width: 280 }} />
+                      <Input placeholder={t('col.value')} style={{ width: 280 }} />
                     </Form.Item>
                     <Button size="small" danger onClick={() => remove(f.name)}>×</Button>
                   </Space>
                 ))}
-                <Button size="small" onClick={() => add()}>+ Add item</Button>
+                <Button size="small" onClick={() => add()}>{t('vars.addItem')}</Button>
               </>
             )}
           </Form.List>

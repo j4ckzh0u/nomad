@@ -133,7 +133,7 @@ export default function JobEditPage() {
       setParseResult(job)
       setJson(JSON.stringify(job, null, 2))
       setTab('json')
-      message.success('HCL parsed — review JSON then Register')
+      message.success(t('jobEdit.parsed'))
     },
     onError: (e) => message.error(e.message),
   })
@@ -141,7 +141,7 @@ export default function JobEditPage() {
   const register = useMutation({
     mutationFn: (spec: unknown) => api.proxySend(clusterId!, '/jobs', 'PUT', spec),
     onSuccess: () => {
-      message.success('job registered')
+      message.success(t('jobEdit.regDone'))
       nav('/jobs')
     },
     onError: (e) => message.error(e.message),
@@ -161,7 +161,7 @@ export default function JobEditPage() {
       }
       register.mutate(spec)
     } catch {
-      message.error('invalid JSON')
+      message.error(t('stor.badJson'))
     }
   }
 
@@ -170,11 +170,11 @@ export default function JobEditPage() {
       const out = buildJobHCL(v)
       setHcl(out)
       setTab('hcl')
-      message.success('HCL generated — review/edit it, then Parse HCL')
+      message.success(t('jobEdit.hclGen'))
     }).catch(() => undefined)
   }
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
   if (isEdit && existing.isLoading) return <Card loading />
   if (isEdit && existing.isError) {
     return <Card><Typography.Text type="danger">{existing.error.message}</Typography.Text></Card>
@@ -191,65 +191,64 @@ export default function JobEditPage() {
           cpu: 100, memory: 256,
           restart_mode: 'fail', restart_attempts: 2, restart_interval: '30m', restart_delay: '15s',
         }}>
-          <Typography.Title level={5}>Job</Typography.Title>
+          <Typography.Title level={5}>{t('jobEdit.secJob')}</Typography.Title>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="job_id" label="Job ID / Name" rules={[{ required: true }]} tooltip={t('jobEdit.tip.job_id')}><Input placeholder="my-job" /></Form.Item></Col>
-            <Col span={8}><Form.Item name="namespace" label="Namespace" tooltip={t('jobEdit.tip.namespace')}><Input placeholder="default" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="job_id" label={t('jobEdit.l.jobId')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.job_id')}><Input placeholder="my-job" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="namespace" label={t('col.namespace')} tooltip={t('jobEdit.tip.namespace')}><Input placeholder="default" /></Form.Item></Col>
             <Col span={8}>
-              <Form.Item name="type" label="Type" rules={[{ required: true }]} tooltip={t('jobEdit.tip.type')}>
+              <Form.Item name="type" label={t('col.type')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.type')}>
                 <Select options={['service', 'batch', 'sysbatch', 'system'].map((v) => ({ value: v, label: v }))} />
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="datacenters" label="Datacenters (comma-separated)" rules={[{ required: true }]} tooltip={t('jobEdit.tip.datacenters')}><Input placeholder="dc1" /></Form.Item></Col>
-            <Col span={8}><Form.Item name="node_pool" label="Node Pool" tooltip={t('jobEdit.tip.node_pool')}><Input placeholder="(default)" /></Form.Item></Col>
-            <Col span={8}><Form.Item name="priority" label="Priority (50 = default)" tooltip={t('jobEdit.tip.priority')}><InputNumber min={1} max={100} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={8}><Form.Item name="datacenters" label={t('jobEdit.l.datacenters')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.datacenters')}><Input placeholder="dc1" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="node_pool" label={t('jobEdit.l.nodePool')} tooltip={t('jobEdit.tip.node_pool')}><Input placeholder="(default)" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="priority" label={t('jobEdit.l.priority')} tooltip={t('jobEdit.tip.priority')}><InputNumber min={1} max={100} style={{ width: '100%' }} /></Form.Item></Col>
           </Row>
 
-          <Typography.Title level={5}>Task Group</Typography.Title>
+          <Typography.Title level={5}>{t('jobEdit.secGroup')}</Typography.Title>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="group_name" label="Group name" rules={[{ required: true }]} tooltip={t('jobEdit.tip.group_name')}><Input /></Form.Item></Col>
-            <Col span={8}><Form.Item name="count" label="Count" rules={[{ required: true }]} tooltip={t('jobEdit.tip.count')}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={8}><Form.Item name="group_name" label={t('jobEdit.l.groupName')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.group_name')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="count" label={t('jobEdit.l.count')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.count')}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
           </Row>
 
-          <Typography.Title level={5}>Task</Typography.Title>
+          <Typography.Title level={5}>{t('jobEdit.secTask')}</Typography.Title>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="task_name" label="Task name" rules={[{ required: true }]} tooltip={t('jobEdit.tip.task_name')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="task_name" label={t('jobEdit.l.taskName')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.task_name')}><Input /></Form.Item></Col>
             <Col span={8}>
-              <Form.Item name="driver" label="Driver" rules={[{ required: true }]} tooltip={t('jobEdit.tip.driver')}>
+              <Form.Item name="driver" label={t('jobEdit.l.driver')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.driver')}>
                 <Select options={['raw_exec', 'exec', 'docker', 'java', 'qemu'].map((v) => ({ value: v, label: v }))} />
               </Form.Item>
             </Col>
-            <Col span={8}><Form.Item name="command" label="Command" rules={[{ required: true }]} tooltip={t('jobEdit.tip.command')}><Input placeholder="/bin/sh" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="command" label={t('jobEdit.l.command')} rules={[{ required: true }]} tooltip={t('jobEdit.tip.command')}><Input placeholder="/bin/sh" /></Form.Item></Col>
           </Row>
-          <Form.Item name="args" label="Args (one per line)" tooltip={t('jobEdit.tip.args')}>
+          <Form.Item name="args" label={t('jobEdit.l.args')} tooltip={t('jobEdit.tip.args')}>
             <Input.TextArea rows={3} placeholder={'-c\necho hello'} />
           </Form.Item>
-          <Form.Item name="env" label="Environment (KEY=VALUE, one per line)" tooltip={t('jobEdit.tip.env')}>
+          <Form.Item name="env" label={t('jobEdit.l.env')} tooltip={t('jobEdit.tip.env')}>
             <Input.TextArea rows={3} placeholder={'FOO=bar\nBAZ=qux'} />
           </Form.Item>
 
-          <Typography.Title level={5}>Resources & Restart</Typography.Title>
+          <Typography.Title level={5}>{t('jobEdit.secRes')}</Typography.Title>
           <Row gutter={16}>
-            <Col span={6}><Form.Item name="cpu" label="CPU (MHz)" tooltip={t('jobEdit.tip.cpu')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={6}><Form.Item name="memory" label="Memory (MB)" tooltip={t('jobEdit.tip.memory')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={6}><Form.Item name="cpu" label={t('jobEdit.l.cpu')}  tooltip={t('jobEdit.tip.cpu')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={6}><Form.Item name="memory" label={t('jobEdit.l.memory')} tooltip={t('jobEdit.tip.memory')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={6}>
-              <Form.Item name="restart_mode" label="Restart mode" tooltip={t('jobEdit.tip.restart_mode')}>
+              <Form.Item name="restart_mode" label={t('jobEdit.l.restartMode')} tooltip={t('jobEdit.tip.restart_mode')}>
                 <Select options={['fail', 'delay', 'restart'].map((v) => ({ value: v, label: v }))} />
               </Form.Item>
             </Col>
-            <Col span={6}><Form.Item name="restart_attempts" label="Attempts" tooltip={t('jobEdit.tip.restart_attempts')}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={6}><Form.Item name="restart_attempts" label={t('jobEdit.l.attempts')} tooltip={t('jobEdit.tip.restart_attempts')}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
           </Row>
           <Row gutter={16}>
-            <Col span={12}><Form.Item name="restart_interval" label="Interval" tooltip={t('jobEdit.tip.restart_interval')}><Input placeholder="30m" /></Form.Item></Col>
-            <Col span={12}><Form.Item name="restart_delay" label="Delay" tooltip={t('jobEdit.tip.restart_delay')}><Input placeholder="15s" /></Form.Item></Col>
+            <Col span={12}><Form.Item name="restart_interval" label={t('jobEdit.l.interval')} tooltip={t('jobEdit.tip.restart_interval')}><Input placeholder="30m" /></Form.Item></Col>
+            <Col span={12}><Form.Item name="restart_delay" label={t('jobEdit.l.delay')} tooltip={t('jobEdit.tip.restart_delay')}><Input placeholder="15s" /></Form.Item></Col>
           </Row>
 
           <Button type="primary" onClick={generateHCL}>{t('jobEdit.generate')}</Button>
           <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
-            Generates a single-group, single-task HCL job. For multi-group jobs, networks,
-            artifacts or templates, switch to the HCL tab and edit manually.
+            {t('jobEdit.genNote')}
           </Typography.Paragraph>
         </Form>
       ),
@@ -262,9 +261,9 @@ export default function JobEditPage() {
         <>
           <Space style={{ marginBottom: 8 }}>
             <Button size="small" onClick={() => parse.mutate(hcl)} loading={parse.isPending}>
-              Parse HCL
+              {t('jobEdit.parse')}
             </Button>
-            <Typography.Text type="secondary">Edit HCL, then Parse to preview JSON</Typography.Text>
+            <Typography.Text type="secondary">{t('jobEdit.parseHint')}</Typography.Text>
           </Space>
           <Input.TextArea
             value={hcl}
@@ -285,7 +284,7 @@ export default function JobEditPage() {
           onChange={(e) => setJson(e.target.value)}
           rows={22}
           style={{ fontFamily: 'monospace', fontSize: 13 }}
-          placeholder={isEdit ? '' : 'Parse HCL first, or paste a job JSON spec'}
+          placeholder={isEdit ? '' : t('jobEdit.jsonPh')}
         />
       ),
     },
@@ -294,12 +293,12 @@ export default function JobEditPage() {
   return (
     <div className="page">
       <Card
-        title={isEdit ? `Edit Job — ${id}` : 'Register Job'}
+        title={isEdit ? t('jobEdit.editTitle').replace('{id}', id ?? '') : t('jobEdit.registerTitle')}
         extra={
           <Space>
-            <Button onClick={() => nav('/jobs')}>Cancel</Button>
+            <Button onClick={() => nav('/jobs')}>{t('jobEdit.cancel')}</Button>
             <Button type="primary" onClick={submitJson} loading={register.isPending}>
-              {isEdit ? 'Update Job' : 'Register'}
+              {isEdit ? t('jobEdit.update') : t('jobEdit.register')}
             </Button>
           </Space>
         }

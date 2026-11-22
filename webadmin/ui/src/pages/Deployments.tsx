@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface Deployment {
   ID: string
@@ -19,6 +20,7 @@ interface Deployment {
 }
 
 export default function DeploymentsPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [detail, setDetail] = useState<Deployment | null>(null)
@@ -34,18 +36,18 @@ export default function DeploymentsPage() {
   const act = useMutation({
     mutationFn: ({ id, op }: { id: string; op: string }) =>
       api.proxySend(clusterId!, `/deployment/${op}/${id}`, 'PUT', {}),
-    onSuccess: (_, v) => { message.success(`${v.op} ok`); invalidate() },
+    onSuccess: (_, v) => { message.success(t('dep.ok').replace('{op}', v.op)); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   const statusColor = (s?: string) =>
     s === 'successful' ? 'green' : s === 'failed' ? 'red' : s === 'running' || s === 'pending' ? 'orange' : 'default'
 
   const actionBtn = (op: string, label: string, danger = false) =>
     detail ? (
-      <Popconfirm key={op} title={`Confirm ${op}?`} onConfirm={() => act.mutate({ id: detail.ID, op })}>
+      <Popconfirm key={op} title={t('dep.confirm').replace('{op}', label)} onConfirm={() => act.mutate({ id: detail.ID, op })}>
         <Button size="small" danger={danger}>{label}</Button>
       </Popconfirm>
     ) : null
@@ -53,8 +55,8 @@ export default function DeploymentsPage() {
   return (
     <div className="page">
       <Card
-        title="Deployments"
-        extra={<Button icon={<ReloadOutlined />} onClick={invalidate}>Refresh</Button>}
+        title={t('dep.title')}
+        extra={<Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>}
       >
         <Table<Deployment>
           rowKey="ID"
@@ -64,32 +66,32 @@ export default function DeploymentsPage() {
           pagination={{ pageSize: 20 }}
           onRow={(d) => ({ onClick: () => setDetail(d), style: { cursor: 'pointer' } })}
           columns={[
-            { title: 'Deployment', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-            { title: 'Job', dataIndex: 'JobID' },
-            { title: 'Namespace', dataIndex: 'Namespace', render: (v) => v || 'default' },
-            { title: 'Version', dataIndex: 'JobVersion' },
+            { title: t('dep.col'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+            { title: t('col.job'), dataIndex: 'JobID' },
+            { title: t('col.namespace'), dataIndex: 'Namespace', render: (v) => v || 'default' },
+            { title: t('col.version'), dataIndex: 'JobVersion' },
             {
-              title: 'Status',
+              title: t('col.status'),
               dataIndex: 'Status',
               render: (s?: string) => <Tag color={statusColor(s)}>{s ?? '-'}</Tag>,
             },
           ]}
         />
-        {deps.data?.length === 0 && <Typography.Text type="secondary">No deployments.</Typography.Text>}
+        {deps.data?.length === 0 && <Typography.Text type="secondary">{t('dep.none')}</Typography.Text>}
       </Card>
 
       <Drawer
-        title={detail ? `Deployment ${detail.ID.slice(0, 8)} — ${detail.JobID ?? ''}` : ''}
+        title={detail ? `${t('dep.drawer')} ${detail.ID.slice(0, 8)} — ${detail.JobID ?? ''}` : ''}
         open={!!detail}
         onClose={() => setDetail(null)}
         width={640}
         extra={
           detail && (
             <Space>
-              {actionBtn('promote', 'Promote')}
-              {actionBtn('pause', 'Pause', true)}
-              {actionBtn('unblock', 'Unblock')}
-              {actionBtn('fail', 'Fail', true)}
+              {actionBtn('promote', t('dep.promote'))}
+              {actionBtn('pause', t('dep.pause'), true)}
+              {actionBtn('unblock', t('dep.unblock'))}
+              {actionBtn('fail', t('dep.fail'), true)}
             </Space>
           )
         }

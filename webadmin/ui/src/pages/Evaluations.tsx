@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface Evaluation {
   ID: string
@@ -20,6 +21,7 @@ interface Evaluation {
 }
 
 export default function EvaluationsPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [detail, setDetail] = useState<Evaluation | null>(null)
@@ -36,31 +38,31 @@ export default function EvaluationsPage() {
     mutationFn: (ids: string[]) =>
       api.proxySend(clusterId!, '/evaluations', 'DELETE', { EvalIDs: ids }),
     onSuccess: () => {
-      message.success('evaluations deleted')
+      message.success(t('evals.deleted'))
       setSelected([])
       qc.invalidateQueries({ queryKey: ['evaluations', clusterId] })
     },
     onError: (e) => message.error(e.message),
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   return (
     <div className="page">
       <Card
-        title="Evaluations"
+        title={t('evals.title')}
         extra={
           <span>
             <Popconfirm
-              title={`Delete ${selected.length} evaluation(s)?`}
+              title={t('evals.deleteQ').replace('{n}', String(selected.length))}
               onConfirm={() => del.mutate(selected)}
               disabled={selected.length === 0}
             >
               <Button size="small" danger disabled={selected.length === 0} loading={del.isPending} style={{ marginRight: 8 }}>
-                Delete ({selected.length})
+                {t('common.delete')} ({selected.length})
               </Button>
             </Popconfirm>
-            <Button icon={<ReloadOutlined />} onClick={() => evals.refetch()}>Refresh</Button>
+            <Button icon={<ReloadOutlined />} onClick={() => evals.refetch()}>{t('common.refresh')}</Button>
           </span>
         }
       >
@@ -74,22 +76,22 @@ export default function EvaluationsPage() {
           onRow={(e) => ({ onClick: () => setDetail(e), style: { cursor: 'pointer' } })}
           columns={[
             { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
-            { title: 'Job', dataIndex: 'JobID', render: (v) => v || '-' },
-            { title: 'Type', dataIndex: 'Type', render: (v) => v || '-' },
-            { title: 'Triggered By', dataIndex: 'TriggeredBy', render: (v) => v || '-' },
-            { title: 'Priority', dataIndex: 'Priority' },
-            { title: 'Namespace', dataIndex: 'Namespace', render: (v) => v || 'default' },
+            { title: t('col.job'), dataIndex: 'JobID', render: (v) => v || '-' },
+            { title: t('col.type'), dataIndex: 'Type', render: (v) => v || '-' },
+            { title: t('evals.triggeredBy'), dataIndex: 'TriggeredBy', render: (v) => v || '-' },
+            { title: t('col.priority'), dataIndex: 'Priority' },
+            { title: t('col.namespace'), dataIndex: 'Namespace', render: (v) => v || 'default' },
             {
-              title: 'Status',
+              title: t('col.status'),
               dataIndex: 'Status',
               render: (s?: string) => <Tag color={s === 'complete' ? 'green' : s === 'failed' ? 'red' : 'orange'}>{s ?? '-'}</Tag>,
             },
           ]}
         />
-        {evals.data?.length === 0 && <Typography.Text type="secondary">No evaluations.</Typography.Text>}
+        {evals.data?.length === 0 && <Typography.Text type="secondary">{t('evals.none')}</Typography.Text>}
       </Card>
 
-      <Drawer title={detail ? `Evaluation ${detail.ID.slice(0, 8)}` : ''} open={!!detail} onClose={() => setDetail(null)} width={600}>
+      <Drawer title={detail ? `${t('evals.drawer')} ${detail.ID.slice(0, 8)}` : ''} open={!!detail} onClose={() => setDetail(null)} width={600}>
         <ScalarDescriptions data={detail ?? {}} />
           <div style={{ marginTop: 12 }}><JsonBlock data={detail ?? {}} /></div>
       </Drawer>

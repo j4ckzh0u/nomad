@@ -4,8 +4,10 @@ import { Button, Card, Input, Typography } from 'antd'
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { api, ApiError } from '../api/client'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 export default function MetricsPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const [filter, setFilter] = useState('')
   const [applied, setApplied] = useState('')
@@ -25,7 +27,7 @@ export default function MetricsPage() {
     retry: false,
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   const lines = (metrics.data ?? '').split('\n')
   const shown = applied
@@ -35,30 +37,30 @@ export default function MetricsPage() {
   return (
     <div className="page">
       <Card
-        title="Metrics (Prometheus format)"
+        title={t('metrics.title')}
         extra={
           <span>
             <Input
               size="small"
-              placeholder="filter substring"
+              placeholder={t('metrics.filterPh')}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               onPressEnter={() => setApplied(filter)}
               style={{ width: 220, marginRight: 8 }}
               allowClear
             />
-            <Button size="small" icon={<SearchOutlined />} onClick={() => setApplied(filter)}>Filter</Button>{' '}
-            <Button icon={<ReloadOutlined />} onClick={() => metrics.refetch()}>Refresh</Button>
+            <Button size="small" icon={<SearchOutlined />} onClick={() => setApplied(filter)}>{t('metrics.filter')}</Button>{' '}
+            <Button icon={<ReloadOutlined />} onClick={() => metrics.refetch()}>{t('common.refresh')}</Button>
           </span>
         }
       >
         {metrics.isError ? (
           <Typography.Text type="warning">
-            {metrics.error.message} (metrics may require a newer Nomad or be disabled)
+            {metrics.error.message} {t('metrics.errHint')}
           </Typography.Text>
         ) : (
           <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto', maxHeight: '70vh', fontSize: 12 }}>
-            {metrics.isLoading ? 'loading…' : shown.join('\n') || '(empty)'}
+            {metrics.isLoading ? t('common.loading') : shown.join('\n') || t('common.empty')}
           </pre>
         )}
       </Card>

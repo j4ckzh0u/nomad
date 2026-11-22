@@ -6,6 +6,7 @@ import { api } from '../api/client'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
+import { useI18n } from '../i18n'
 
 interface Quota {
   Name: string
@@ -15,6 +16,7 @@ interface Quota {
 }
 
 export default function QuotasPage() {
+  const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
   const [detail, setDetail] = useState<Quota | null>(null)
 
@@ -29,19 +31,19 @@ export default function QuotasPage() {
     enabled: !!clusterId,
   })
 
-  if (!clusterId) return <Card>Select a cluster first.</Card>
+  if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
   return (
     <div className="page">
       <Card
-        title="Quotas"
-        extra={<Button icon={<ReloadOutlined />} onClick={() => { quotas.refetch(); usages.refetch() }}>Refresh</Button>}
+        title={t('quotas.title')}
+        extra={<Button icon={<ReloadOutlined />} onClick={() => { quotas.refetch(); usages.refetch() }}>{t('common.refresh')}</Button>}
       >
         <Tabs
           items={[
             {
               key: 'quotas',
-              label: 'Quotas',
+              label: t('quotas.tab'),
               children: (
                 <Table<Quota>
                   rowKey="Name"
@@ -51,22 +53,22 @@ export default function QuotasPage() {
                   pagination={false}
                   onRow={(q) => ({ onClick: () => setDetail(q), style: { cursor: 'pointer' } })}
                   columns={[
-                    { title: 'Name', dataIndex: 'Name' },
-                    { title: 'Description', dataIndex: 'Description', render: (v) => v || '-' },
+                    { title: t('col.name'), dataIndex: 'Name' },
+                    { title: t('col.description'), dataIndex: 'Description', render: (v) => v || '-' },
                   ]}
                 />
               ),
             },
             {
               key: 'usage',
-              label: 'Usage',
+              label: t('quotas.usage'),
               children: (
-                <JsonBlock data={usages.data ?? []} label="Raw usage data" />
+                <JsonBlock data={usages.data ?? []} label={t('quotas.usageRaw')} />
               ),
             },
           ]}
         />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>Click a quota for its spec.</Typography.Text>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t('quotas.clickHint')}</Typography.Text>
       </Card>
 
       <Drawer title={detail?.Name} open={!!detail} onClose={() => setDetail(null)} width={560}>
