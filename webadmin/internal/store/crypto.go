@@ -3,6 +3,7 @@ package store
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -88,4 +89,31 @@ func (s *Store) decryptToken(stored string) (string, error) {
 		return "", err
 	}
 	return string(pt), nil
+}
+
+// SignValue HMAC-signs a value with the store key: "<b64payload>.<b64sig>".
+func (s *Store) SignValue(payload string) string {
+	mac := hmac.New(sha256.New, s.tokenKey)
+	mac.Write([]byte(payload))
+	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + sig
+}
+
+// VerifyValue checks an HMAC-signed value produced by SignValue.
+func (s *Store) VerifyValue(signed string) (string, bool) {
+	i := strings.LastIndex(signed, ".")
+	if i <= 0 {
+		return "", false
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(signed[:i])
+	if err != nil {
+		return "", false
+	}
+	mac := hmac.New(sha256.New, s.tokenKey)
+	mac.Write(payload)
+	want := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	if !hmac.Equal([]byte(signed[i+1:]), []byte(want)) {
+		return "", false
+	}
+	return string(payload), true
 }

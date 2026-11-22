@@ -79,6 +79,7 @@ func main() {
 		Audit: &audit.Logger{Store: st},
 		Config: api.Config{
 			AdminPassword: *adminPass,
+			BaseURL:       envOr("WEBADMIN_BASE_URL", ""),
 		},
 	}
 

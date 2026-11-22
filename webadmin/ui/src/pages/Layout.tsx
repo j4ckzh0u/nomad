@@ -10,6 +10,7 @@ import {
   FileTextOutlined,
   LogoutOutlined,
   RetweetOutlined,
+  SafetyCertificateOutlined,
   SafetyOutlined,
   ScheduleOutlined,
   SwapOutlined,
@@ -43,6 +44,7 @@ const items = [
   { key: '/metrics', icon: <BarChartOutlined />, label: 'Metrics' },
   { key: '/clusters', icon: <DashboardOutlined />, label: 'Clusters' },
   { key: '/users', icon: <TeamOutlined />, label: 'Users' },
+  { key: '/sso', icon: <SafetyCertificateOutlined />, label: 'SSO' },
   { key: '/audit', icon: <AuditOutlined />, label: 'Audit' },
 ]
 

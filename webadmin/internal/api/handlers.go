@@ -29,6 +29,7 @@ type Handler struct {
 // Config controls server-level options.
 type Config struct {
 	AdminPassword string // bootstrap password for the initial admin user
+	BaseURL       string // external base URL for OIDC redirects; "" = derive from request
 }
 
 type ctxKey int

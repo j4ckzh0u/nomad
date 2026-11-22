@@ -126,6 +126,35 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_cluster ON audit_logs(cluster_id);
+
+CREATE TABLE IF NOT EXISTS oidc_config (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  enabled INTEGER NOT NULL DEFAULT 0,
+  issuer TEXT NOT NULL DEFAULT '',
+  client_id TEXT NOT NULL DEFAULT '',
+  client_secret TEXT NOT NULL DEFAULT '',
+  redirect_url TEXT NOT NULL DEFAULT '',
+  scopes TEXT NOT NULL DEFAULT 'openid email profile',
+  username_claim TEXT NOT NULL DEFAULT 'preferred_username',
+  groups_claim TEXT NOT NULL DEFAULT 'groups',
+  auto_provision INTEGER NOT NULL DEFAULT 0,
+  default_role TEXT NOT NULL DEFAULT 'viewer',
+  allowed_domains TEXT NOT NULL DEFAULT '',
+  admin_groups TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS user_identities (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  provider TEXT NOT NULL,
+  issuer TEXT NOT NULL,
+  sub TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  UNIQUE(provider, issuer, sub)
+);
+CREATE INDEX IF NOT EXISTS idx_identities_user ON user_identities(user_id);
 `
 
 // ---------- users ----------
@@ -456,6 +485,7 @@ func (s *Store) SeedRBAC() error {
 		{"var", "read"}, {"var", "write"},
 		{"ns", "read"}, {"ns", "write"},
 		{"quota", "read"}, {"quota", "write"},
+		{"sso", "read"}, {"sso", "write"},
 		{"admin", "users"}, {"admin", "audit"}, {"admin", "*"},
 	}
 	tx, err := s.db.Begin()
@@ -475,7 +505,7 @@ func (s *Store) SeedRBAC() error {
 		permID[p[0]+":"+p[1]] = id
 	}
 	roles := map[string][]string{
-		"admin": {"cluster:read", "cluster:write", "cluster:delete", "admin:users", "admin:audit", "admin:*"},
+		"admin": {"cluster:read", "cluster:write", "cluster:delete", "admin:users", "admin:audit", "admin:*", "sso:read", "sso:write"},
 		"operator": {"cluster:read", "cluster:write", "job:read", "job:write", "job:stop", "job:purge", "job:scale", "job:dispatch",
 			"alloc:read", "alloc:logs", "alloc:exec", "alloc:restart", "alloc:stop", "alloc:write",
 			"node:read", "node:drain", "deploy:read", "deploy:write", "deploy:promote", "deploy:pause", "deploy:fail",

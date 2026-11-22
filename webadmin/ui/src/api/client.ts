@@ -145,4 +145,43 @@ export const api = {
     }),
   listRoles: () => request<Role[]>('/api/v1/roles'),
   listAudit: () => request<AuditEntry[]>('/api/v1/audit'),
+
+  oidcEnabled: () => request<{ enabled: boolean }>('/api/v1/auth/oidc/enabled'),
+  getOIDCConfig: () => request<OIDCConfigView>('/api/v1/sso/oidc'),
+  putOIDCConfig: (c: OIDCConfigInput) =>
+    request<OIDCConfigView>('/api/v1/sso/oidc', { method: 'PUT', body: JSON.stringify(c) }),
+  testOIDC: (issuer?: string) =>
+    request<OIDCTestResult>('/api/v1/sso/oidc/test', {
+      method: 'POST',
+      body: JSON.stringify(issuer ? { issuer } : {}),
+    }),
+}
+
+export interface OIDCConfigView {
+  enabled: boolean
+  issuer: string
+  client_id: string
+  has_client_secret: boolean
+  redirect_url: string
+  scopes: string
+  username_claim: string
+  groups_claim: string
+  auto_provision: boolean
+  default_role: string
+  allowed_domains: string
+  admin_groups: string
+  updated_at: number
+  computed_redirect_url?: string
+}
+
+export type OIDCConfigInput = Omit<OIDCConfigView, 'has_client_secret' | 'updated_at' | 'computed_redirect_url'> & {
+  client_secret?: string
+}
+
+export interface OIDCTestResult {
+  ok: boolean
+  error?: string
+  authorization_endpoint?: string
+  token_endpoint?: string
+  jwks_uri?: string
 }

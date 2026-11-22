@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Form, Input, message } from 'antd'
-import { LockOutlined, UserOutlined } from '@ant-design/icons'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Alert, Button, Card, Divider, Form, Input, message } from 'antd'
+import { LockOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-design/icons'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 
@@ -11,6 +11,21 @@ export default function LoginPage() {
   const setUser = useAppStore((s) => s.setUser)
   const qc = useQueryClient()
   const nav = useNavigate()
+  const [params] = useSearchParams()
+  const ssoError = params.get('sso_error')
+
+  const oidc = useQuery({
+    queryKey: ['oidc-enabled'],
+    queryFn: () => api.oidcEnabled(),
+    staleTime: 60_000,
+    retry: false,
+  })
+
+  // After a successful SSO redirect the session cookie is already set;
+  // boot the 'me' query so App routes into the app.
+  useEffect(() => {
+    qc.invalidateQueries({ queryKey: ['me'] })
+  }, [qc])
 
   const onFinish = async (values: { username: string; password: string }) => {
     setLoading(true)
@@ -31,6 +46,9 @@ export default function LoginPage() {
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f0f2f5' }}>
       <Card style={{ width: 380 }}>
         <h2 style={{ textAlign: 'center', marginTop: 0 }}>Nomad Webadmin</h2>
+        {ssoError && (
+          <Alert type="error" showIcon message="SSO login failed" description={ssoError} style={{ marginBottom: 16 }} />
+        )}
         <Form onFinish={onFinish} size="large">
           <Form.Item name="username" rules={[{ required: true, message: 'username required' }]}>
             <Input prefix={<UserOutlined />} placeholder="Username" autoFocus />
@@ -42,6 +60,19 @@ export default function LoginPage() {
             Sign in
           </Button>
         </Form>
+        {oidc.data?.enabled && (
+          <>
+            <Divider plain>or</Divider>
+            <Button
+              block
+              size="large"
+              icon={<SafetyCertificateOutlined />}
+              onClick={() => { window.location.href = '/api/v1/auth/oidc/login' }}
+            >
+              Sign in with SSO
+            </Button>
+          </>
+        )}
       </Card>
     </div>
   )

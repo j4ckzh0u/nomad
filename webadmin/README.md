@@ -43,8 +43,21 @@ WEBADMIN_ADDR=':8443' \
 | `-secure-cookies` / `WEBADMIN_SECURE_COOKIES` | 关 | HTTPS 反代后开 Secure cookie |
 | `-max-login-fails` / `WEBADMIN_MAX_LOGIN_FAILS` | `5` | 每 IP 5 分钟内失败次数上限，`0` 关闭 |
 | `WEBADMIN_TOKEN_KEY` | 自动生成 | 64 位 hex 或任意口令；不设则在 data-dir 生成 `token.key`（0600） |
+| `WEBADMIN_BASE_URL` | 自动探测 | webadmin 的外部 URL（如 `https://wa.example.com`），OIDC 回调地址依赖它；反代后必设 |
 
 首次启动空库时创建 admin 用户并授予 `admin` 角色。之后所有用户/角色/集群在 UI 中管理。
+
+## SSO / OIDC
+
+支持任意标准 OIDC provider：Keycloak、Auth0、Dex、Authentik、Okta、Azure AD、Google Workspace、自建 provider 等。在 **SSO** 页面配置：
+
+- Issuer URL（`/.well-known/openid-configuration` 的基址）、Client ID/Secret
+- 回调地址自动生成：`{base}/api/v1/auth/oidc/callback`，在 provider 后台登记
+- 用户解析顺序：已链接身份 (`sub`) → 用户名匹配（自动建立链接）→ 自动创建（可选）
+- 可选：邮箱域名白名单、IdP 组 → admin 角色映射、自动注册默认角色
+- Client Secret 使用与集群 token 相同的 AES-256-GCM 加密落库
+
+登录页在 SSO 启用后自动出现 "Sign in with SSO" 按钮；失败会跳回登录页并显示原因。
 
 ## 上线检查清单
 

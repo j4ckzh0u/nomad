@@ -25,6 +25,9 @@ func (h *Handler) NewRouter() http.Handler {
 		r.Post("/auth/login", h.login)
 		r.Post("/auth/logout", h.logout)
 		r.Get("/auth/me", h.me) // public: returns user:null when unauthenticated
+		r.Get("/auth/oidc/enabled", h.oidcEnabled)
+		r.Get("/auth/oidc/login", h.oidcLogin)
+		r.Get("/auth/oidc/callback", h.oidcCallback)
 
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireAuth)
@@ -40,6 +43,11 @@ func (h *Handler) NewRouter() http.Handler {
 
 			// Roles (read for all authenticated users).
 			r.Get("/roles", h.listRoles)
+
+			// SSO / OIDC provider configuration.
+			r.With(auth.RequirePerm(h.Store, "sso", "read")).Get("/sso/oidc", h.getOIDCConfig)
+			r.With(auth.RequirePerm(h.Store, "sso", "write")).Put("/sso/oidc", h.putOIDCConfig)
+			r.With(auth.RequirePerm(h.Store, "sso", "write")).Post("/sso/oidc/test", h.testOIDC)
 
 			// Cluster registry.
 			r.Get("/clusters", h.listClusters)
