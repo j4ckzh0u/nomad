@@ -193,57 +193,57 @@ export default function JobEditPage() {
         }}>
           <Typography.Title level={5}>Job</Typography.Title>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="job_id" label="Job ID / Name" rules={[{ required: true }]}><Input placeholder="my-job" /></Form.Item></Col>
-            <Col span={8}><Form.Item name="namespace" label="Namespace"><Input placeholder="default" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="job_id" label="Job ID / Name" rules={[{ required: true }]} tooltip={t('jobEdit.tip.job_id')}><Input placeholder="my-job" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="namespace" label="Namespace" tooltip={t('jobEdit.tip.namespace')}><Input placeholder="default" /></Form.Item></Col>
             <Col span={8}>
-              <Form.Item name="type" label="Type" rules={[{ required: true }]}>
+              <Form.Item name="type" label="Type" rules={[{ required: true }]} tooltip={t('jobEdit.tip.type')}>
                 <Select options={['service', 'batch', 'sysbatch', 'system'].map((v) => ({ value: v, label: v }))} />
               </Form.Item>
             </Col>
           </Row>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="datacenters" label="Datacenters (comma-separated)" rules={[{ required: true }]}><Input placeholder="dc1" /></Form.Item></Col>
-            <Col span={8}><Form.Item name="node_pool" label="Node Pool"><Input placeholder="(default)" /></Form.Item></Col>
-            <Col span={8}><Form.Item name="priority" label="Priority (50 = default)"><InputNumber min={1} max={100} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={8}><Form.Item name="datacenters" label="Datacenters (comma-separated)" rules={[{ required: true }]} tooltip={t('jobEdit.tip.datacenters')}><Input placeholder="dc1" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="node_pool" label="Node Pool" tooltip={t('jobEdit.tip.node_pool')}><Input placeholder="(default)" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="priority" label="Priority (50 = default)" tooltip={t('jobEdit.tip.priority')}><InputNumber min={1} max={100} style={{ width: '100%' }} /></Form.Item></Col>
           </Row>
 
           <Typography.Title level={5}>Task Group</Typography.Title>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="group_name" label="Group name" rules={[{ required: true }]}><Input /></Form.Item></Col>
-            <Col span={8}><Form.Item name="count" label="Count" rules={[{ required: true }]}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={8}><Form.Item name="group_name" label="Group name" rules={[{ required: true }]} tooltip={t('jobEdit.tip.group_name')}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="count" label="Count" rules={[{ required: true }]} tooltip={t('jobEdit.tip.count')}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
           </Row>
 
           <Typography.Title level={5}>Task</Typography.Title>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="task_name" label="Task name" rules={[{ required: true }]}><Input /></Form.Item></Col>
+            <Col span={8}><Form.Item name="task_name" label="Task name" rules={[{ required: true }]} tooltip={t('jobEdit.tip.task_name')}><Input /></Form.Item></Col>
             <Col span={8}>
-              <Form.Item name="driver" label="Driver" rules={[{ required: true }]}>
+              <Form.Item name="driver" label="Driver" rules={[{ required: true }]} tooltip={t('jobEdit.tip.driver')}>
                 <Select options={['raw_exec', 'exec', 'docker', 'java', 'qemu'].map((v) => ({ value: v, label: v }))} />
               </Form.Item>
             </Col>
-            <Col span={8}><Form.Item name="command" label="Command" rules={[{ required: true }]}><Input placeholder="/bin/sh" /></Form.Item></Col>
+            <Col span={8}><Form.Item name="command" label="Command" rules={[{ required: true }]} tooltip={t('jobEdit.tip.command')}><Input placeholder="/bin/sh" /></Form.Item></Col>
           </Row>
-          <Form.Item name="args" label="Args (one per line)">
+          <Form.Item name="args" label="Args (one per line)" tooltip={t('jobEdit.tip.args')}>
             <Input.TextArea rows={3} placeholder={'-c\necho hello'} />
           </Form.Item>
-          <Form.Item name="env" label="Environment (KEY=VALUE, one per line)">
+          <Form.Item name="env" label="Environment (KEY=VALUE, one per line)" tooltip={t('jobEdit.tip.env')}>
             <Input.TextArea rows={3} placeholder={'FOO=bar\nBAZ=qux'} />
           </Form.Item>
 
           <Typography.Title level={5}>Resources & Restart</Typography.Title>
           <Row gutter={16}>
-            <Col span={6}><Form.Item name="cpu" label="CPU (MHz)"><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={6}><Form.Item name="memory" label="Memory (MB)"><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={6}><Form.Item name="cpu" label="CPU (MHz)" tooltip={t('jobEdit.tip.cpu')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={6}><Form.Item name="memory" label="Memory (MB)" tooltip={t('jobEdit.tip.memory')}><InputNumber min={1} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={6}>
-              <Form.Item name="restart_mode" label="Restart mode">
+              <Form.Item name="restart_mode" label="Restart mode" tooltip={t('jobEdit.tip.restart_mode')}>
                 <Select options={['fail', 'delay', 'restart'].map((v) => ({ value: v, label: v }))} />
               </Form.Item>
             </Col>
-            <Col span={6}><Form.Item name="restart_attempts" label="Attempts"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={6}><Form.Item name="restart_attempts" label="Attempts" tooltip={t('jobEdit.tip.restart_attempts')}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
           </Row>
           <Row gutter={16}>
-            <Col span={12}><Form.Item name="restart_interval" label="Interval"><Input placeholder="30m" /></Form.Item></Col>
-            <Col span={12}><Form.Item name="restart_delay" label="Delay"><Input placeholder="15s" /></Form.Item></Col>
+            <Col span={12}><Form.Item name="restart_interval" label="Interval" tooltip={t('jobEdit.tip.restart_interval')}><Input placeholder="30m" /></Form.Item></Col>
+            <Col span={12}><Form.Item name="restart_delay" label="Delay" tooltip={t('jobEdit.tip.restart_delay')}><Input placeholder="15s" /></Form.Item></Col>
           </Row>
 
           <Button type="primary" onClick={generateHCL}>{t('jobEdit.generate')}</Button>
