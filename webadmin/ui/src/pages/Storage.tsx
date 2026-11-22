@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Drawer, Input, message, Modal, Popconfirm, Table, Tabs } from 'antd'
+import { Button, Card, Drawer, Input, message, Modal, Popconfirm, Select, Table, Tabs } from 'antd'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { api } from '../api/client'
@@ -30,6 +30,21 @@ interface VolumeClaim {
   ModifyIndex?: number
 }
 
+interface Snapshot {
+  ID: string
+  PluginID?: string
+  SourceVolumeID?: string
+  Name?: string
+  SizeBytes?: number
+  CreateTime?: number
+  IsReady?: boolean
+  ExternalSourceVolumeID?: string
+}
+
+interface SnapshotListResponse {
+  Snapshots?: Snapshot[]
+}
+
 function fmtBytes(n?: number) {
   if (!n) return '-'
   const u = ['B', 'KB', 'MB', 'GB', 'TB']
@@ -46,6 +61,9 @@ export default function StoragePage() {
   const [detailTitle, setDetailTitle] = useState('')
   const [regOpen, setRegOpen] = useState<'' | 'csi' | 'host'>('')
   const [regJson, setRegJson] = useState('')
+  const [snapPlugin, setSnapPlugin] = useState('')
+  const [snapCreateOpen, setSnapCreateOpen] = useState(false)
+  const [snapForm, setSnapForm] = useState({ plugin_id: '', volume_id: '', name: '', parameters: '' })
 
   const csi = useQuery({
     queryKey: ['volumes-csi', clusterId],
@@ -63,8 +81,12 @@ export default function StoragePage() {
     enabled: !!clusterId,
   })
   const snapshots = useQuery({
-    queryKey: ['volumes-snapshots', clusterId],
-    queryFn: () => api.proxy<unknown[]>(clusterId!, '/volumes/snapshot'),
+    queryKey: ['volumes-snapshots', clusterId, snapPlugin],
+    queryFn: () =>
+      api.proxy<SnapshotListResponse>(
+        clusterId!,
+        `/volumes/snapshot${snapPlugin ? `?plugin_id=${encodeURIComponent(snapPlugin)}` : ''}`,
+      ),
     enabled: !!clusterId,
   })
 
@@ -91,6 +113,45 @@ export default function StoragePage() {
     mutationFn: ({ id, op }: { id: string; op: 'create' | 'delete' | 'detach' }) =>
       api.proxySend(clusterId!, `/volume/csi/${encodeURIComponent(id)}/${op}`, op === 'create' ? 'PUT' : 'DELETE'),
     onSuccess: (_d, v) => { message.success(`volume ${v.op} requested`); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
+
+  const snapshotCreate = useMutation({
+    mutationFn: () => {
+      let parameters: Record<string, string> | undefined
+      if (snapForm.parameters.trim()) {
+        try {
+          parameters = JSON.parse(snapForm.parameters)
+        } catch {
+          throw new Error('parameters must be a JSON object')
+        }
+      }
+      return api.proxySend(clusterId!, '/volumes/snapshot', 'POST', {
+        Snapshots: [{
+          PluginID: snapForm.plugin_id,
+          SourceVolumeID: snapForm.volume_id,
+          Name: snapForm.name,
+          Parameters: parameters,
+        }],
+      })
+    },
+    onSuccess: () => {
+      message.success('snapshot create requested')
+      setSnapCreateOpen(false)
+      setSnapForm({ plugin_id: '', volume_id: '', name: '', parameters: '' })
+      invalidate()
+    },
+    onError: (e) => message.error(e.message),
+  })
+
+  const snapshotDelete = useMutation({
+    mutationFn: (s: Snapshot) =>
+      api.proxySend(
+        clusterId!,
+        `/volumes/snapshot?plugin_id=${encodeURIComponent(s.PluginID ?? '')}&snapshot_id=${encodeURIComponent(s.ID)}`,
+        'DELETE',
+      ),
+    onSuccess: () => { message.success('snapshot delete requested'); invalidate() },
     onError: (e) => message.error(e.message),
   })
 
@@ -200,11 +261,53 @@ export default function StoragePage() {
             },
             {
               key: 'snapshots',
-              label: 'Snapshots',
+              label: `Snapshots${snapshots.data?.Snapshots ? ` (${snapshots.data.Snapshots.length})` : ''}`,
               children: (
-                <pre style={{ background: '#0d1117', color: '#c9d1d9', padding: 12, borderRadius: 6, overflow: 'auto', maxHeight: 480 }}>
-                  {JSON.stringify(snapshots.data ?? [], null, 2)}
-                </pre>
+                <>
+                  <div style={{ marginBottom: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <Select
+                      allowClear
+                      showSearch
+                      placeholder="Filter by plugin ID"
+                      style={{ width: 280 }}
+                      value={snapPlugin || undefined}
+                      onChange={(v) => setSnapPlugin(v ?? '')}
+                      options={[...new Set((csi.data ?? []).map((v) => v.PluginID).filter(Boolean) as string[])]
+                        .map((p) => ({ value: p, label: p }))}
+                    />
+                    <Button size="small" icon={<PlusOutlined />} onClick={() => setSnapCreateOpen(true)}>
+                      Create Snapshot
+                    </Button>
+                  </div>
+                  <Table<Snapshot>
+                    rowKey="ID"
+                    size="small"
+                    loading={snapshots.isLoading}
+                    dataSource={snapshots.data?.Snapshots ?? []}
+                    pagination={{ pageSize: 20 }}
+                    onRow={(s) => ({ onClick: () => { setDetail(s); setDetailTitle('Snapshot') }, style: { cursor: 'pointer' } })}
+                    columns={[
+                      { title: 'ID', dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+                      { title: 'Plugin', dataIndex: 'PluginID', render: (v?: string) => v || '-' },
+                      { title: 'Volume', dataIndex: 'SourceVolumeID', render: (v?: string) => (v ?? '-').slice(0, 8) },
+                      { title: 'Name', dataIndex: 'Name', render: (v?: string) => v || '-' },
+                      { title: 'Size', dataIndex: 'SizeBytes', render: fmtBytes },
+                      {
+                        title: 'Ready',
+                        dataIndex: 'IsReady',
+                        render: (v?: boolean) => (v ? 'yes' : 'no'),
+                      },
+                      {
+                        title: '',
+                        render: (_, s) => (
+                          <Popconfirm title={`Delete snapshot ${s.ID.slice(0, 8)}?`} onConfirm={() => snapshotDelete.mutate(s)}>
+                            <Button size="small" danger onClick={(e) => e.stopPropagation()}>Delete</Button>
+                          </Popconfirm>
+                        ),
+                      },
+                    ]}
+                  />
+                </>
               ),
             },
           ]}
@@ -227,6 +330,57 @@ export default function StoragePage() {
       >
         <p>Volume JSON (see Nomad docs for schema):</p>
         <Input.TextArea rows={14} value={regJson} onChange={(e) => setRegJson(e.target.value)} style={{ fontFamily: 'monospace' }} />
+      </Modal>
+
+      <Modal
+        title="Create CSI Snapshot"
+        open={snapCreateOpen}
+        onCancel={() => setSnapCreateOpen(false)}
+        onOk={() => snapshotCreate.mutate()}
+        confirmLoading={snapshotCreate.isPending}
+        okButtonProps={{ disabled: !snapForm.plugin_id || !snapForm.volume_id }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <div style={{ marginBottom: 4 }}>Plugin ID</div>
+            <Select
+              showSearch
+              style={{ width: '100%' }}
+              placeholder="CSI plugin ID"
+              value={snapForm.plugin_id || undefined}
+              onChange={(v) => setSnapForm((f) => ({ ...f, plugin_id: v }))}
+              options={[...new Set((csi.data ?? []).map((v) => v.PluginID).filter(Boolean) as string[])]
+                .map((p) => ({ value: p, label: p }))}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4 }}>Source Volume</div>
+            <Select
+              showSearch
+              style={{ width: '100%' }}
+              placeholder="Nomad volume ID"
+              value={snapForm.volume_id || undefined}
+              onChange={(v) => setSnapForm((f) => ({ ...f, volume_id: v }))}
+              options={(csi.data ?? [])
+                .filter((v) => !snapForm.plugin_id || v.PluginID === snapForm.plugin_id)
+                .map((v) => ({ value: v.ID, label: `${v.Name || v.ID} (${v.ID.slice(0, 8)})` }))}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4 }}>Snapshot name (optional hint to plugin)</div>
+            <Input value={snapForm.name} onChange={(e) => setSnapForm((f) => ({ ...f, name: e.target.value }))} />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4 }}>Parameters (JSON object, optional)</div>
+            <Input.TextArea
+              rows={3}
+              value={snapForm.parameters}
+              onChange={(e) => setSnapForm((f) => ({ ...f, parameters: e.target.value }))}
+              placeholder='{"key": "value"}'
+              style={{ fontFamily: 'monospace' }}
+            />
+          </div>
+        </div>
       </Modal>
     </div>
   )
