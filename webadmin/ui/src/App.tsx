@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Spin } from 'antd'
@@ -7,26 +7,27 @@ import { useAppStore } from './store'
 import LoginPage from './pages/Login'
 import Layout from './pages/Layout'
 import DashboardPage from './pages/Dashboard'
-import ClustersPage from './pages/Clusters'
-import JobsPage from './pages/Jobs'
-import JobDetailPage from './pages/JobDetail'
-import JobEditPage from './pages/JobEdit'
-import EvaluationsPage from './pages/Evaluations'
-import AllocationsPage from './pages/Allocations'
-import NodesPage from './pages/Nodes'
-import UsersPage from './pages/Users'
-import AuditPage from './pages/Audit'
-import NamespacesPage from './pages/Namespaces'
-import NodePoolsPage from './pages/NodePools'
-import QuotasPage from './pages/Quotas'
-import VariablesPage from './pages/Variables'
-import ACLPage from './pages/ACL'
-import SentinelPage from './pages/Sentinel'
-import StoragePage from './pages/Storage'
-import ServicesPage from './pages/Services'
-import DeploymentsPage from './pages/Deployments'
-import OperatorPage from './pages/Operator'
-import MetricsPage from './pages/Metrics'
+
+const ClustersPage = lazy(() => import('./pages/Clusters'))
+const JobsPage = lazy(() => import('./pages/Jobs'))
+const JobDetailPage = lazy(() => import('./pages/JobDetail'))
+const JobEditPage = lazy(() => import('./pages/JobEdit'))
+const EvaluationsPage = lazy(() => import('./pages/Evaluations'))
+const AllocationsPage = lazy(() => import('./pages/Allocations'))
+const NodesPage = lazy(() => import('./pages/Nodes'))
+const UsersPage = lazy(() => import('./pages/Users'))
+const AuditPage = lazy(() => import('./pages/Audit'))
+const NamespacesPage = lazy(() => import('./pages/Namespaces'))
+const NodePoolsPage = lazy(() => import('./pages/NodePools'))
+const QuotasPage = lazy(() => import('./pages/Quotas'))
+const VariablesPage = lazy(() => import('./pages/Variables'))
+const ACLPage = lazy(() => import('./pages/ACL'))
+const SentinelPage = lazy(() => import('./pages/Sentinel'))
+const StoragePage = lazy(() => import('./pages/Storage'))
+const ServicesPage = lazy(() => import('./pages/Services'))
+const DeploymentsPage = lazy(() => import('./pages/Deployments'))
+const OperatorPage = lazy(() => import('./pages/Operator'))
+const MetricsPage = lazy(() => import('./pages/Metrics'))
 
 export default function App() {
   const user = useAppStore((s) => s.user)
@@ -62,6 +63,7 @@ export default function App() {
   }
 
   return (
+    <Suspense fallback={<div style={{ padding: 48, textAlign: 'center' }}><Spin size="large" /></div>}>
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<DashboardPage />} />
@@ -89,5 +91,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

@@ -119,6 +119,18 @@ export const api = {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
+  // Binary upload through the proxy (e.g. snapshot restore).
+  proxyUpload: async (clusterId: string, path: string, method: string, blob: Blob) => {
+    const res = await fetch(`/api/v1/clusters/${clusterId}/proxy/v1${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: blob,
+    })
+    const text = await res.text()
+    if (!res.ok) throw new ApiError(res.status, text || `HTTP ${res.status}`)
+    return text
+  },
 
   listUsers: () => request<UserWithRoles[]>('/api/v1/users'),
   createUser: (u: { username: string; password: string; display_name?: string; roles?: string[] }) =>

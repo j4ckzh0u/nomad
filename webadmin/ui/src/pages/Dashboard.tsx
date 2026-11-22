@@ -12,6 +12,11 @@ interface NomadJob {
   JobSummary?: { Summary?: Record<string, Record<string, number>> }
 }
 
+interface AggRow {
+  cluster: { id: string; name: string; nomad_addr: string }
+  health: { status?: string; leader?: string; nodes?: number; jobs?: number }
+}
+
 interface NomadNode {
   ID: string
   Name: string
@@ -22,6 +27,29 @@ interface NomadNode {
 
 export default function DashboardPage() {
   const clusterId = useAppStore((s) => s.clusterId)
+
+  const clusters = useQuery({
+    queryKey: ['clusters'],
+    queryFn: () => api.listClusters(),
+    refetchInterval: 30_000,
+  })
+  const allHealth = useQuery({
+    queryKey: ['all-health', (clusters.data ?? []).map((c) => c.id).join(',')],
+    enabled: (clusters.data?.length ?? 0) > 1,
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const list = clusters.data ?? []
+      return Promise.all(
+        list.map(async (c) => {
+          try {
+            return { cluster: c, health: await api.clusterHealth(c.id) }
+          } catch {
+            return { cluster: c, health: { status: 'down', error: 'unreachable' } as const }
+          }
+        }),
+      )
+    },
+  })
 
   const health = useQuery({
     queryKey: ['health', clusterId],
@@ -47,11 +75,47 @@ export default function DashboardPage() {
   }
 
   const h = health.data
+  const showAggregate = (clusters.data?.length ?? 0) > 1
   const nodeList = nodes.data ?? []
   const jobList = jobs.data ?? []
 
   return (
     <div className="page">
+      {showAggregate && (
+        <Card title="All Clusters" size="small" style={{ marginBottom: 16 }} loading={allHealth.isLoading}>
+          <Table
+            rowKey={(r: AggRow) => r.cluster.id}
+            size="small"
+            dataSource={(allHealth.data ?? []) as AggRow[]}
+            pagination={false}
+            onRow={(r) => ({
+              onClick: () => useAppStore.getState().setClusterId(r.cluster.id),
+              style: { cursor: 'pointer' },
+            })}
+            columns={[
+              {
+                title: 'Cluster',
+                render: (_: unknown, r: AggRow) => (
+                  <span>
+                    {r.cluster.name}
+                    {r.cluster.id === clusterId && <Tag color="blue" style={{ marginLeft: 8 }}>current</Tag>}
+                  </span>
+                ),
+              },
+              { title: 'Addr', render: (_: unknown, r: AggRow) => r.cluster.nomad_addr },
+              {
+                title: 'Status',
+                render: (_: unknown, r: AggRow) => (
+                  <Tag color={r.health.status === 'up' ? 'green' : 'red'}>{r.health.status ?? '-'}</Tag>
+                ),
+              },
+              { title: 'Leader', render: (_: unknown, r: AggRow) => r.health.leader ?? '-' },
+              { title: 'Nodes', render: (_: unknown, r: AggRow) => r.health.nodes ?? '-' },
+              { title: 'Jobs', render: (_: unknown, r: AggRow) => r.health.jobs ?? '-' },
+            ]}
+          />
+        </Card>
+      )}
       <Row gutter={16}>
         <Col span={6}>
           <Card><Statistic title="Leader" value={h?.leader ?? '-'} /></Card>

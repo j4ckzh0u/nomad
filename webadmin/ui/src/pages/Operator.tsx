@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Popconfirm, Tabs, Tag, Typography, message } from 'antd'
-import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
+import { Button, Card, Modal, Popconfirm, Tabs, Tag, Typography, message } from 'antd'
+import { DownloadOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
+import { useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 
@@ -76,6 +77,19 @@ export default function OperatorPage() {
     onError: (e) => message.error(e.message),
   })
 
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [restoreFile, setRestoreFile] = useState<File | null>(null)
+
+  const restore = useMutation({
+    mutationFn: (file: File) =>
+      api.proxyUpload(clusterId!, '/operator/snapshot?region=global', 'PUT', file),
+    onSuccess: () => {
+      message.success('snapshot restore completed')
+      setRestoreFile(null)
+    },
+    onError: (e) => message.error(`restore failed: ${e.message}`),
+  })
+
   const refresh = () => {
     ;[autopilotHealth, autopilotConfig, raftConfig, schedulerConfig, utilization, keyring, peers]
       .forEach((x) => x.refetch())
@@ -98,6 +112,26 @@ export default function OperatorPage() {
             >
               Download Snapshot
             </Button>
+            <Button
+              size="small"
+              danger
+              icon={<UploadOutlined />}
+              onClick={() => fileRef.current?.click()}
+              style={{ marginRight: 8 }}
+            >
+              Restore Snapshot
+            </Button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".snap"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) setRestoreFile(f)
+                e.target.value = ''
+              }}
+            />
             <Button icon={<ReloadOutlined />} onClick={refresh}>Refresh</Button>
           </span>
         }
@@ -155,6 +189,24 @@ export default function OperatorPage() {
           ]}
         />
       </Card>
+
+      <Modal
+        title="Restore cluster snapshot?"
+        open={!!restoreFile}
+        onCancel={() => setRestoreFile(null)}
+        onOk={() => restoreFile && restore.mutate(restoreFile)}
+        okText="Restore"
+        okButtonProps={{ danger: true, loading: restore.isPending }}
+        cancelButtonProps={{ disabled: restore.isPending }}
+      >
+        <Typography.Paragraph type="danger">
+          This will <strong>overwrite</strong> the cluster's state (jobs, namespaces, quotas,
+          variables, ACL policies) with the contents of the snapshot. Running allocations are
+          not restored. This operation is disruptive — make sure you have a current snapshot
+          before proceeding.
+        </Typography.Paragraph>
+        <Typography.Text>File: {restoreFile?.name} ({restoreFile ? Math.ceil(restoreFile.size / 1024) : 0} KB)</Typography.Text>
+      </Modal>
     </div>
   )
 }
