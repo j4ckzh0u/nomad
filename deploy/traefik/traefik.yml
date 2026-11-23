@@ -1,0 +1,55 @@
+# Traefik static configuration — Nomad ingress for the cluster.
+# Entrypoints:
+#   web       :80    HTTP
+#   websecure :443   HTTPS (needs certs via file/tls provider or defaults)
+#   traefik   :8080  dashboard + API (LAN use; no auth — see README)
+#   tcp       :9000  raw TCP router entrypoint
+#   udp       :9001  raw UDP router entrypoint
+#
+# Discovery endpoints below default to this cluster's LAN addresses.
+# NOTE: values in this file take precedence over env vars/CLI flags in
+# Traefik — render a per-host copy (see README) when endpoints differ.
+
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+  traefik:
+    address: ":8080"
+  tcp:
+    address: ":9000"
+  udp:
+    address: ":9001"
+
+providers:
+  nomad:
+    endpoint:
+      address: "http://192.168.8.101:4646"   # override per-deploy via env/CLI
+    # Every Nomad service gets a default router Host(`<service-name>`)
+    # automatically. Opt out per service with tag: traefik.enable=false
+    exposedByDefault: true
+    # Event-driven refresh (Nomad blocking queries) instead of 15s polling.
+    watch: true
+
+  # This Nomad fork registers services into Consul — the Consul Catalog
+  # provider discovers them (with their traefik.* tags) as well.
+  # Endpoint override per-deploy: TRAEFIK_PROVIDERS_CONSULCATALOG_ENDPOINT_ADDRESS
+  consulCatalog:
+    endpoint:
+      address: "http://192.168.8.101:8500"
+    exposedByDefault: false   # only services tagged traefik.enable=true
+
+  # Optional file provider for manual overrides / certs / middleware.
+  file:
+    directory: "/etc/traefik/dynamic"
+    watch: true
+
+api:
+  dashboard: true
+  insecure: true   # dashboard reachable on :8080 without auth; LAN use only
+
+log:
+  level: INFO
+
+accessLog: {}

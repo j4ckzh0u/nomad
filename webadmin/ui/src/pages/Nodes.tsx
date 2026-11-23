@@ -134,16 +134,12 @@ export default function NodesPage() {
                     </Button>
                   ))}
                   {can('node', 'write') && (
-                  <Popconfirm
-                    title={(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? t('nodes.eligQ1') : t('nodes.eligQ2')}
-                    onConfirm={() =>
+                  <Button size="small"
+                    onClick={() =>
                       eligibility.mutate({ id: n.ID, elig: (n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? 'eligible' : 'ineligible' })
-                    }
-                  >
-                    <Button size="small">
-                      {(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? t('nodes.enable') : t('nodes.disable')}
-                    </Button>
-                  </Popconfirm>
+                    }>
+                    {(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? t('nodes.enable') : t('nodes.disable')}
+                  </Button>
                   )}
                 </Space>
               ),

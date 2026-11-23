@@ -125,9 +125,10 @@ export default function AllocationsPage() {
                 </Popconfirm>
               )}
               {can('alloc', 'restart') && (
-                <Popconfirm title={t('alloc.restartQ')} onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'restart' })}>
-                  <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}>{t('alloc.restart')}</Button>
-                </Popconfirm>
+                <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}
+                  onClick={() => act.mutate({ id: openAlloc.ID, op: 'restart' })}>
+                  {t('alloc.restart')}
+                </Button>
               )}
             </Space>
             <AllocServiceView clusterId={clusterId} allocId={openAlloc.ID} />

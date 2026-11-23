@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Drawer, Popconfirm, Space, Table, Tag, Typography, message } from 'antd'
+import { Button, Card, Drawer, Space, Table, Tag, Typography, message } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import { api } from '../api/client'
@@ -53,12 +53,13 @@ export default function DeploymentsPage() {
   }
   const actionBtn = (op: string, label: string, danger = false) => {
     const [res, actName] = opPerm[op] ?? ['deploy', 'write']
-    if (!can(res, actName)) return null
-    return detail ? (
-      <Popconfirm key={op} title={t('dep.confirm').replace('{op}', label)} onConfirm={() => act.mutate({ id: detail.ID, op })}>
-        <Button size="small" danger={danger}>{label}</Button>
-      </Popconfirm>
-    ) : null
+    if (!can(res, actName) || !detail) return null
+    return (
+      <Button key={op} size="small" danger={danger}
+        onClick={() => act.mutate({ id: detail.ID, op })}>
+        {label}
+      </Button>
+    )
   }
 
   return (
