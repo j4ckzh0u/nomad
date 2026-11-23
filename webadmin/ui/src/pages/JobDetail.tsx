@@ -9,6 +9,7 @@ import { ApiOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 import AllocServiceView from '../components/AllocServiceView'
 
 // ---- Nomad API shapes (only fields the UI renders) ----
@@ -152,6 +153,7 @@ function TaskGroupCard({ g }: { g: TaskGroup }) {
 
 export default function JobDetailPage() {
   const { t } = useI18n()
+  const can = useCan()
   const { id = '' } = useParams()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
@@ -240,16 +242,26 @@ export default function JobDetailPage() {
         }
         extra={
           <Space wrap>
-            <Link to={`/jobs/${encodeURIComponent(id)}/edit`}><Button type="primary">{t('jd.edit')}</Button></Link>
-            <Button onClick={() => setScaleOpen(true)}>{t('jd.scale')}</Button>
-            <Button onClick={() => setDispatchOpen(true)}>{t('jd.dispatch')}</Button>
+            {can('job', 'write') && (
+              <Link to={`/jobs/${encodeURIComponent(id)}/edit`}><Button type="primary">{t('jd.edit')}</Button></Link>
+            )}
+            {can('job', 'scale') && (
+              <Button onClick={() => setScaleOpen(true)}>{t('jd.scale')}</Button>
+            )}
+            {can('job', 'dispatch') && (
+              <Button onClick={() => setDispatchOpen(true)}>{t('jd.dispatch')}</Button>
+            )}
             <Button icon={<ApiOutlined />} onClick={() => setRawOpen(true)}>{t('jd.rawSpec')}</Button>
-            <Popconfirm title={t('jd.deregisterQ')} onConfirm={() => deregister.mutate(false)}>
-              <Button danger>{t('jd.deregister')}</Button>
-            </Popconfirm>
-            <Popconfirm title={t('jd.purgeQ')} onConfirm={() => deregister.mutate(true)}>
-              <Button danger type="primary">{t('jd.purge')}</Button>
-            </Popconfirm>
+            {can('job', 'write') && (
+              <Popconfirm title={t('jd.deregisterQ')} onConfirm={() => deregister.mutate(false)}>
+                <Button danger>{t('jd.deregister')}</Button>
+              </Popconfirm>
+            )}
+            {can('job', 'purge') && (
+              <Popconfirm title={t('jd.purgeQ')} onConfirm={() => deregister.mutate(true)}>
+                <Button danger type="primary">{t('jd.purge')}</Button>
+              </Popconfirm>
+            )}
           </Space>
         }
       >

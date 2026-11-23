@@ -6,6 +6,7 @@ import { ApiOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons'
 import { useEffect, useState } from 'react'
 import { api, OIDCConfigInput } from '../api/client'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 const PRESETS = [
   { name: 'Keycloak', issuer: 'https://<host>/realms/<realm>', hint: 'e.g. https://sso.example.com/realms/master' },
@@ -17,6 +18,7 @@ const PRESETS = [
 
 export default function SSOPage() {
   const { t } = useI18n()
+  const can = useCan()
   const qc = useQueryClient()
   const [form] = Form.useForm<OIDCConfigInput & { client_secret?: string }>()
   const [testResult, setTestResult] = useState<{ ok: boolean; error?: string; authorization_endpoint?: string; token_endpoint?: string; jwks_uri?: string } | null>(null)
@@ -137,6 +139,8 @@ export default function SSOPage() {
               </Form.Item>
 
               <Form.Item>
+                {can('sso', 'write') && (
+                <>
                 <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={save.isPending}>
                   {t('sso.save')}
                 </Button>
@@ -148,6 +152,8 @@ export default function SSOPage() {
                 >
                   {t('sso.test')}
                 </Button>
+                </>
+                )}
               </Form.Item>
             </Form>
           </Col>

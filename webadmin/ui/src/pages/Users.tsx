@@ -6,9 +6,11 @@ import {
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api, type UserWithRoles } from '../api/client'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 export default function UsersPage() {
   const { t } = useI18n()
+  const can = useCan()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [editingRoles, setEditingRoles] = useState<{ user: UserWithRoles; clusterId: string } | null>(null)
@@ -57,9 +59,11 @@ export default function UsersPage() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
+            {can('admin', 'users') && (
             <Button type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setOpen(true) }}>
               {t('users.add')}
             </Button>
+            )}
           </Space>
         }
       >
@@ -85,18 +89,18 @@ export default function UsersPage() {
             {
               title: t('col.status'),
               dataIndex: 'status',
-              render: (s: string, u) => (
+              render: (s: string, u) => can('admin', 'users') ? (
                 <Switch
                   checked={s === 'active'}
                   checkedChildren={t('users.active')}
                   unCheckedChildren={t('users.disabled')}
                   onChange={(c) => status.mutate({ id: u.id, s: c ? 'active' : 'disabled' })}
                 />
-              ),
+              ) : <Tag>{s}</Tag>,
             },
             {
               title: t('col.actions'),
-              render: (_, u) => (
+              render: (_, u) => can('admin', 'users') ? (
                 <Space>
                   <Button
                     size="small"
@@ -112,7 +116,7 @@ export default function UsersPage() {
                     <Button size="small" danger>{t('common.delete')}</Button>
                   </Popconfirm>
                 </Space>
-              ),
+              ) : null,
             },
           ]}
         />

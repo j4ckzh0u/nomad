@@ -97,7 +97,9 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
   logout: () => request('/api/v1/auth/logout', { method: 'POST' }),
-  me: () => request<{ user: User | null; permissions: Record<string, boolean> }>('/api/v1/auth/me'),
+  me: (clusterId?: string) =>
+    request<{ user: User | null; permissions: Record<string, boolean> }>(
+      `/api/v1/auth/me${clusterId ? `?cluster_id=${encodeURIComponent(clusterId)}` : ''}`),
 
   listClusters: () => request<Cluster[]>('/api/v1/clusters'),
   createCluster: (c: Partial<Cluster> & { token?: string }) =>

@@ -7,6 +7,7 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface VariableStub {
   Path: string
@@ -25,6 +26,7 @@ interface Variable {
 
 export default function VariablesPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [prefix, setPrefix] = useState('')
@@ -83,6 +85,7 @@ export default function VariablesPage() {
               onSearch={setPrefix}
             />
             <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
+            {can('var', 'write') && (
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -93,6 +96,7 @@ export default function VariablesPage() {
             >
               {t('common.new')}
             </Button>
+            )}
           </Space>
         }
       >
@@ -110,10 +114,12 @@ export default function VariablesPage() {
               render: (_, v) => (
                 <Space>
                   <Button size="small" onClick={() => view(v.Path)}>{t('common.view')}</Button>
+                  {can('var', 'write') && (<>
                   <Button size="small" onClick={() => openEdit(v.Path)}>{t('common.edit')}</Button>
                   <Popconfirm title={t('vars.deleteQ').replace('{path}', v.Path)} onConfirm={() => remove.mutate(v.Path)}>
                     <Button size="small" danger>{t('common.delete')}</Button>
                   </Popconfirm>
+                  </>)}
                 </Space>
               ),
             },

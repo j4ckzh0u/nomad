@@ -17,9 +17,11 @@ import {
 import { ApiOutlined, DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api, type Cluster } from '../api/client'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 export default function ClustersPage() {
   const { t } = useI18n()
+  const can = useCan()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [form] = Form.useForm()
@@ -99,7 +101,7 @@ export default function ClustersPage() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('clusters.add')}</Button>
+            {can('cluster', 'write') && <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('clusters.add')}</Button>}
           </Space>
         }
       >
@@ -126,10 +128,12 @@ export default function ClustersPage() {
                   <Button size="small" icon={<ApiOutlined />} onClick={() => check.mutate(c.id)}>
                     {t('clusters.health')}
                   </Button>
-                  <Button size="small" onClick={() => openEdit(c)}>{t('common.edit')}</Button>
+                  {can('cluster', 'write') && <Button size="small" onClick={() => openEdit(c)}>{t('common.edit')}</Button>}
+                  {can('cluster', 'delete') && (
                   <Popconfirm title={t('clusters.deleteQ')} onConfirm={() => remove.mutate(c.id)}>
                     <Button size="small" danger icon={<DeleteOutlined />} />
                   </Popconfirm>
+                  )}
                 </Space>
               ),
             },

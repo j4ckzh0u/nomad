@@ -5,6 +5,7 @@ import { PlusOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface NomadJob {
   ID: string
@@ -28,6 +29,7 @@ const statusColor = (s?: string) =>
 
 export default function JobsPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const nav = useNavigate()
   const jobs = useQuery({
@@ -45,9 +47,11 @@ export default function JobsPage() {
       <Card
         title={t('jobs.title')}
         extra={
-          <Link to="/jobs/new">
-            <Button type="primary" icon={<PlusOutlined />}>{t('jobs.newJob')}</Button>
-          </Link>
+          can('job', 'write') && (
+            <Link to="/jobs/new">
+              <Button type="primary" icon={<PlusOutlined />}>{t('jobs.newJob')}</Button>
+            </Link>
+          )
         }
       >
         <Table<NomadJob>

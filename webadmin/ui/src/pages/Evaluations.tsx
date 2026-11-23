@@ -7,6 +7,7 @@ import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface Evaluation {
   ID: string
@@ -22,6 +23,7 @@ interface Evaluation {
 
 export default function EvaluationsPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [detail, setDetail] = useState<Evaluation | null>(null)
@@ -53,6 +55,7 @@ export default function EvaluationsPage() {
         title={t('evals.title')}
         extra={
           <span>
+            {can('cluster', 'write') && (
             <Popconfirm
               title={t('evals.deleteQ').replace('{n}', String(selected.length))}
               onConfirm={() => del.mutate(selected)}
@@ -62,6 +65,7 @@ export default function EvaluationsPage() {
                 {t('common.delete')} ({selected.length})
               </Button>
             </Popconfirm>
+            )}
             <Button icon={<ReloadOutlined />} onClick={() => evals.refetch()}>{t('common.refresh')}</Button>
           </span>
         }

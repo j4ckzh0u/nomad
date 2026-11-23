@@ -85,7 +85,9 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	u := auth.UserFrom(r.Context())
 	perms := map[string]bool{}
 	if u != nil {
-		p, err := h.Store.UserPermissions(u.ID, "")
+		// Effective permissions for the requested cluster scope: global roles
+		// plus roles assigned to this cluster (mirrors proxyPerm checks).
+		p, err := h.Store.UserPermissions(u.ID, r.URL.Query().Get("cluster_id"))
 		if err == nil {
 			perms = p
 		}

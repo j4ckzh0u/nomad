@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert, Card, Col, Descriptions, Progress, Row, Table, Tabs, Tag, Typography } from 'antd'
 import { api } from '../api/client'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 import { LogsPanel, FilesPanel } from './AllocPanels'
 import ExecTerminal from '../pages/ExecTerminal'
 
@@ -249,14 +250,14 @@ function OverviewPanel({ clusterId, allocId }: { clusterId: string; allocId: str
 
 export default function AllocServiceView({ clusterId, allocId }: { clusterId: string; allocId: string }) {
   const { t } = useI18n()
-  return (
-    <Tabs
-      items={[
-        { key: 'overview', label: t('svc.overview'), children: <OverviewPanel clusterId={clusterId} allocId={allocId} /> },
-        { key: 'logs', label: t('svc.logs'), children: <LogsPanel clusterId={clusterId} allocId={allocId} /> },
-        { key: 'files', label: t('svc.files'), children: <FilesPanel clusterId={clusterId} allocId={allocId} /> },
-        { key: 'exec', label: t('svc.exec'), children: <ExecTerminal clusterId={clusterId} allocId={allocId} /> },
-      ]}
-    />
-  )
+  const can = useCan()
+  const items = [
+    { key: 'overview', label: t('svc.overview'), children: <OverviewPanel clusterId={clusterId} allocId={allocId} /> },
+    { key: 'logs', label: t('svc.logs'), children: <LogsPanel clusterId={clusterId} allocId={allocId} /> },
+    { key: 'files', label: t('svc.files'), children: <FilesPanel clusterId={clusterId} allocId={allocId} /> },
+  ]
+  if (can('alloc', 'exec')) {
+    items.push({ key: 'exec', label: t('svc.exec'), children: <ExecTerminal clusterId={clusterId} allocId={allocId} /> })
+  }
+  return <Tabs items={items} />
 }

@@ -5,6 +5,7 @@ import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface Node {
   ID: string
@@ -43,6 +44,7 @@ function NodeResourcesCell({ clusterId, nodeId }: { clusterId: string; nodeId: s
 
 export default function NodesPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [drainTarget, setDrainTarget] = useState<Node | null>(null)
@@ -119,7 +121,7 @@ export default function NodesPage() {
               title: t('nodes.actions'),
               render: (_, n) => (
                 <Space>
-                  {isDraining(n) ? (
+                  {can('node', 'drain') && (isDraining(n) ? (
                     <Popconfirm
                       title={t('nodes.undrainQ')}
                       onConfirm={() => drain.mutate({ id: n.ID, spec: null, markEligible: true })}
@@ -128,9 +130,10 @@ export default function NodesPage() {
                     </Popconfirm>
                   ) : (
                     <Button size="small" onClick={() => { setDrainTarget(n); setDeadlineMin(0) }}>
-                      Drain
+                      {t('nodes.drain')}
                     </Button>
-                  )}
+                  ))}
+                  {can('node', 'write') && (
                   <Popconfirm
                     title={(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? t('nodes.eligQ1') : t('nodes.eligQ2')}
                     onConfirm={() =>
@@ -141,6 +144,7 @@ export default function NodesPage() {
                       {(n.SchedulingEligibility ?? 'eligible') === 'ineligible' ? t('nodes.enable') : t('nodes.disable')}
                     </Button>
                   </Popconfirm>
+                  )}
                 </Space>
               ),
             },

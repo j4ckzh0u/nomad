@@ -32,21 +32,38 @@ const SSOPage = lazy(() => import('./pages/SSO'))
 
 export default function App() {
   const user = useAppStore((s) => s.user)
+  const clusterId = useAppStore((s) => s.clusterId)
   const setUser = useAppStore((s) => s.setUser)
+  const setPerms = useAppStore((s) => s.setPerms)
 
   // Resolve the session once on load; 401 means logged out.
   const boot = useQuery({
     queryKey: ['me'],
-    queryFn: api.me,
+    queryFn: () => api.me(),
     retry: false,
     staleTime: Infinity,
   })
   const loggedOut = boot.isError && boot.error instanceof ApiError && boot.error.status === 401
 
+  // Effective permissions follow the selected cluster (global + cluster-scoped roles).
+  const perms = useQuery({
+    queryKey: ['me-perms', clusterId],
+    queryFn: () => api.me(clusterId ?? undefined),
+    enabled: !!user,
+    staleTime: 30_000,
+  })
+
   useEffect(() => {
-    if (boot.data) setUser(boot.data.user)
+    if (boot.data) {
+      setUser(boot.data.user)
+      setPerms(boot.data.permissions ?? {})
+    }
     if (loggedOut) setUser(null)
-  }, [boot.data, loggedOut, setUser])
+  }, [boot.data, loggedOut, setUser, setPerms])
+
+  useEffect(() => {
+    if (perms.data) setPerms(perms.data.permissions ?? {})
+  }, [perms.data, setPerms])
 
   if (boot.isLoading && user === null) {
     return (

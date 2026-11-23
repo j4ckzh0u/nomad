@@ -5,6 +5,7 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface NodePool {
   Name: string
@@ -14,6 +15,7 @@ interface NodePool {
 
 export default function NodePoolsPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -47,7 +49,7 @@ export default function NodePoolsPage() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{t('common.create')}</Button>
+            {can('node', 'write') && <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{t('common.create')}</Button>}
           </Space>
         }
       >
@@ -63,11 +65,11 @@ export default function NodePoolsPage() {
             {
               title: t('col.actions'),
               render: (_, p) =>
-                p.Name === 'default' || p.Name === 'all' ? null : (
+                p.Name === 'default' || p.Name === 'all' ? null : can('node', 'write') ? (
                   <Popconfirm title={t('nodepools.deleteQ').replace('{name}', p.Name)} onConfirm={() => remove.mutate(p.Name)}>
                     <Button size="small" danger>{t('common.delete')}</Button>
                   </Popconfirm>
-                ),
+                ) : null,
             },
           ]}
         />

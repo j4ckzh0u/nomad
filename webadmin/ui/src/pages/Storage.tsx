@@ -7,6 +7,7 @@ import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface Volume {
   ID: string
@@ -59,6 +60,7 @@ function fmtBytes(n?: number) {
 
 export default function StoragePage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [detail, setDetail] = useState<unknown>(null)
@@ -177,7 +179,7 @@ export default function StoragePage() {
     { title: t('stor.max'), render: (_: unknown, r: Volume) => fmtBytes(r.CapacityMaxBytes) },
     {
       title: '',
-      render: (_: unknown, r: Volume) => (
+      render: (_: unknown, r: Volume) => can('storage', 'write') ? (
         <span onClick={(e) => e.stopPropagation()}>
           {kind === 'csi' && (
             <>
@@ -196,7 +198,7 @@ export default function StoragePage() {
             <Button size="small" danger>{t('common.delete')}</Button>
           </Popconfirm>
         </span>
-      ),
+      ) : null,
     },
   ]
 
@@ -206,8 +208,8 @@ export default function StoragePage() {
         title={t('stor.title')}
         extra={
           <span>
-            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('csi'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "Type": "csi",\n  "PluginID": "",\n  "CapacityMinBytes": 0,\n  "CapacityMaxBytes": 0,\n  "Constraints": null,\n  "Secrets": {}\n}\n') }}>{t('stor.regCsi')}</Button>{' '}
-            <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('host'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "NodeID": "",\n  "Path": "",\n  "CapacityBytes": 0,\n  "Constraints": null\n}\n') }}>{t('stor.regHost')}</Button>{' '}
+            {can('storage', 'write') && <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('csi'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "Type": "csi",\n  "PluginID": "",\n  "CapacityMinBytes": 0,\n  "CapacityMaxBytes": 0,\n  "Constraints": null,\n  "Secrets": {}\n}\n') }}>{t('stor.regCsi')}</Button>}{' '}
+            {can('storage', 'write') && <Button size="small" icon={<PlusOutlined />} onClick={() => { setRegOpen('host'); setRegJson('{\n  "ID": "",\n  "Name": "",\n  "NodeID": "",\n  "Path": "",\n  "CapacityBytes": 0,\n  "Constraints": null\n}\n') }}>{t('stor.regHost')}</Button>}{' '}
             <Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
           </span>
         }
@@ -279,9 +281,9 @@ export default function StoragePage() {
                       options={[...new Set((csi.data ?? []).map((v) => v.PluginID).filter(Boolean) as string[])]
                         .map((p) => ({ value: p, label: p }))}
                     />
-                    <Button size="small" icon={<PlusOutlined />} onClick={() => setSnapCreateOpen(true)}>
+                    {can('storage', 'write') && <Button size="small" icon={<PlusOutlined />} onClick={() => setSnapCreateOpen(true)}>
                       {t('stor.createSnap')}
-                    </Button>
+                    </Button>}
                   </div>
                   <Table<Snapshot>
                     rowKey="ID"
@@ -303,11 +305,11 @@ export default function StoragePage() {
                       },
                       {
                         title: '',
-                        render: (_, s) => (
+                        render: (_, s) => can('storage', 'write') ? (
                           <Popconfirm title={t('stor.snapDelQ').replace('{id}', s.ID.slice(0, 8))} onConfirm={() => snapshotDelete.mutate(s)}>
                             <Button size="small" danger onClick={(e) => e.stopPropagation()}>{t('common.delete')}</Button>
                           </Popconfirm>
-                        ),
+                        ) : null,
                       },
                     ]}
                   />

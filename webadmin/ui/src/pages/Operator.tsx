@@ -7,6 +7,7 @@ import { useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 import { ScalarDescriptions } from '../components/ScalarDescriptions'
 
 interface AutopilotServer {
@@ -74,6 +75,7 @@ function UsageBar({ used, total, suffix }: { used?: number; total?: number; suff
 
 export default function OperatorPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
 
@@ -159,9 +161,11 @@ export default function OperatorPage() {
               onClick={() => snapshot.mutate()} style={{ marginRight: 8 }}>
               {t('op.downloadSnap')}
             </Button>
+            {can('cluster', 'write') && (
             <Button size="small" danger icon={<UploadOutlined />} onClick={() => fileRef.current?.click()} style={{ marginRight: 8 }}>
               {t('op.restoreSnap')}
             </Button>
+            )}
             <input ref={fileRef} type="file" accept=".snap" style={{ display: 'none' }}
               onChange={(e) => { const f = e.target.files?.[0]; if (f) setRestoreFile(f); e.target.value = '' }} />
             <Button icon={<ReloadOutlined />} onClick={refresh}>{t('common.refresh')}</Button>
@@ -185,6 +189,7 @@ export default function OperatorPage() {
                     {health?.FailureTolerance != null && (
                       <Tag>{t('op.failTol').replace('{n}', String(health.FailureTolerance))}</Tag>
                     )}
+                    {can('cluster', 'write') && (
                     <Popconfirm
                       title={t(autopilotEnabled ? 'op.disableQ' : 'op.enableQ')}
                       onConfirm={() => autopilot.mutate(!autopilotEnabled)}
@@ -193,6 +198,7 @@ export default function OperatorPage() {
                         {t(autopilotEnabled ? 'nodes.disable' : 'nodes.enable')}
                       </Button>
                     </Popconfirm>
+                    )}
                   </div>
                   {autopilotHealth.isError ? (
                     <Alert type="warning" showIcon message={autopilotHealth.error instanceof Error ? autopilotHealth.error.message : t('op.unavailable')} />

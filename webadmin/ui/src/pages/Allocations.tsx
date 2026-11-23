@@ -5,6 +5,7 @@ import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 import AllocServiceView from '../components/AllocServiceView'
 
 function fmtTime(nsOrSec: number) {
@@ -29,6 +30,7 @@ interface Allocation {
 
 export default function AllocationsPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [jobFilter, setJobFilter] = useState('')
@@ -117,12 +119,16 @@ export default function AllocationsPage() {
           <>
             <Space style={{ marginBottom: 8 }}>
               <Tag>{openAlloc.ClientStatus}</Tag>
-              <Popconfirm title={t('alloc.stopQ')} onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'stop' })}>
-                <Button size="small" danger disabled={openAlloc.ClientStatus !== 'running'}>{t('alloc.stop')}</Button>
-              </Popconfirm>
-              <Popconfirm title={t('alloc.restartQ')} onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'restart' })}>
-                <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}>{t('alloc.restart')}</Button>
-              </Popconfirm>
+              {can('alloc', 'stop') && (
+                <Popconfirm title={t('alloc.stopQ')} onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'stop' })}>
+                  <Button size="small" danger disabled={openAlloc.ClientStatus !== 'running'}>{t('alloc.stop')}</Button>
+                </Popconfirm>
+              )}
+              {can('alloc', 'restart') && (
+                <Popconfirm title={t('alloc.restartQ')} onConfirm={() => act.mutate({ id: openAlloc.ID, op: 'restart' })}>
+                  <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}>{t('alloc.restart')}</Button>
+                </Popconfirm>
+              )}
             </Space>
             <AllocServiceView clusterId={clusterId} allocId={openAlloc.ID} />
           </>

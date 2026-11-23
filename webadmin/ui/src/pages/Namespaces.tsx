@@ -5,6 +5,7 @@ import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface Namespace {
   Name: string
@@ -15,6 +16,7 @@ interface Namespace {
 
 export default function NamespacesPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -48,7 +50,7 @@ export default function NamespacesPage() {
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={invalidate}>{t('common.refresh')}</Button>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{t('common.create')}</Button>
+            {can('ns', 'write') && <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>{t('common.create')}</Button>}
           </Space>
         }
       >
@@ -65,11 +67,11 @@ export default function NamespacesPage() {
             {
               title: t('col.actions'),
               render: (_, n) =>
-                n.Name === 'default' || n.Name === 'prod' ? null : (
+                n.Name === 'default' || n.Name === 'prod' ? null : can('ns', 'write') ? (
                   <Popconfirm title={t('namespaces.deleteQ').replace('{name}', n.Name)} onConfirm={() => remove.mutate(n.Name)}>
                     <Button size="small" danger>{t('common.delete')}</Button>
                   </Popconfirm>
-                ),
+                ) : null,
             },
           ]}
         />

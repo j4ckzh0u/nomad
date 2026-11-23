@@ -27,20 +27,32 @@ func Handler() http.Handler {
 		if sub != nil {
 			if f, err := sub.Open(p); err == nil {
 				f.Close()
+				if p == "index.html" {
+					// Serve directly: FileServer would 301 /index.html to "./",
+					// which loops forever for deep links like /jobs/edge-web.
+					serveIndex(w, sub)
+					return
+				}
 				http.FileServer(http.FS(sub)).ServeHTTP(w, r)
 				return
 			}
-			if p != "index.html" {
-				// SPA fallback.
-				r2 := r.Clone(r.Context())
-				r2.URL.Path = "/index.html"
-				http.FileServer(http.FS(sub)).ServeHTTP(w, r2)
-				return
-			}
+			// SPA fallback: any unknown path renders index.html.
+			serveIndex(w, sub)
+			return
 		}
 		// Frontend not built (or unknown path): serve the placeholder.
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		b, _ := assets.ReadFile("placeholder.html")
 		_, _ = w.Write(b)
 	})
+}
+
+func serveIndex(w http.ResponseWriter, sub fs.FS) {
+	b, err := fs.ReadFile(sub, "index.html")
+	if err != nil {
+		http.Error(w, "index.html missing", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(b)
 }

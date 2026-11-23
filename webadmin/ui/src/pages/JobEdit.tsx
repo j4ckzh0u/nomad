@@ -5,6 +5,7 @@ import { Alert, Button, Card, Col, Form, Input, InputNumber, Row, Select, Space,
 import { api } from '../api/client'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 const SAMPLE_HCL = `job "example" {
   datacenters = ["dc1"]
@@ -109,6 +110,7 @@ export default function JobEditPage() {
   const clusterId = useAppStore((s) => s.clusterId)
   const nav = useNavigate()
   const { t } = useI18n()
+  const can = useCan()
   const [form] = Form.useForm<JobFormValues>()
 
   const [hcl, setHcl] = useState(isEdit ? '' : SAMPLE_HCL)
@@ -175,6 +177,9 @@ export default function JobEditPage() {
   }
 
   if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
+  if (!can('job', 'write')) {
+    return <Card><Typography.Text type="warning">{t('perm.noJobWrite')}</Typography.Text></Card>
+  }
   if (isEdit && existing.isLoading) return <Card loading />
   if (isEdit && existing.isError) {
     return <Card><Typography.Text type="danger">{existing.error.message}</Typography.Text></Card>

@@ -7,6 +7,7 @@ import { ScalarDescriptions } from '../components/ScalarDescriptions'
 import JsonBlock from '../components/JsonBlock'
 import { useAppStore } from '../store'
 import { useI18n } from '../i18n'
+import { useCan } from '../perm'
 
 interface Deployment {
   ID: string
@@ -21,6 +22,7 @@ interface Deployment {
 
 export default function DeploymentsPage() {
   const { t } = useI18n()
+  const can = useCan()
   const clusterId = useAppStore((s) => s.clusterId)
   const qc = useQueryClient()
   const [detail, setDetail] = useState<Deployment | null>(null)
@@ -45,12 +47,19 @@ export default function DeploymentsPage() {
   const statusColor = (s?: string) =>
     s === 'successful' ? 'green' : s === 'failed' ? 'red' : s === 'running' || s === 'pending' ? 'orange' : 'default'
 
-  const actionBtn = (op: string, label: string, danger = false) =>
-    detail ? (
+  const opPerm: Record<string, [string, string]> = {
+    promote: ['deploy', 'promote'], pause: ['deploy', 'pause'],
+    unblock: ['deploy', 'write'], fail: ['deploy', 'fail'],
+  }
+  const actionBtn = (op: string, label: string, danger = false) => {
+    const [res, actName] = opPerm[op] ?? ['deploy', 'write']
+    if (!can(res, actName)) return null
+    return detail ? (
       <Popconfirm key={op} title={t('dep.confirm').replace('{op}', label)} onConfirm={() => act.mutate({ id: detail.ID, op })}>
         <Button size="small" danger={danger}>{label}</Button>
       </Popconfirm>
     ) : null
+  }
 
   return (
     <div className="page">
