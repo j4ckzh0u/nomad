@@ -136,6 +136,11 @@ const (
 	HostVolumeDeleteRequestType               MessageType = 76
 	TaskGroupHostVolumeClaimDeleteRequestType MessageType = 77
 
+	// Quota request types. 66-74 and 78-119 are reserved for Nomad
+	// Enterprise; this fork's community quota support uses 120-121.
+	QuotaUpsertRequestType MessageType = 120
+	QuotaDeleteRequestType MessageType = 121
+
 	// NOTE: MessageTypes are shared between CE and ENT. If you need to add a
 	// new type, check that ENT is not already using that value.
 	//

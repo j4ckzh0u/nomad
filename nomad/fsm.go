@@ -357,6 +357,10 @@ func (n *nomadFSM) Apply(log *raft.Log) any {
 		return n.applyNamespaceUpsert(buf[1:], log.Index)
 	case structs.NamespaceDeleteRequestType:
 		return n.applyNamespaceDelete(buf[1:], log.Index)
+	case structs.QuotaUpsertRequestType:
+		return n.applyQuotaUpsert(buf[1:], log.Index)
+	case structs.QuotaDeleteRequestType:
+		return n.applyQuotaDelete(buf[1:], log.Index)
 	// COMPAT(1.0): These messages were added and removed during the 1.0-beta
 	// series and should not be immediately reused for other purposes
 	case structs.EventSinkUpsertRequestType,
@@ -1539,6 +1543,49 @@ func (n *nomadFSM) applyNamespaceUpsert(buf []byte, index uint64) any {
 	// Send the unblocks
 	for _, quota := range trigger {
 		n.blockedEvals.UnblockQuota(quota, index)
+	}
+
+	return nil
+}
+
+// applyQuotaUpsert is used to upsert a set of quota specs
+func (n *nomadFSM) applyQuotaUpsert(buf []byte, index uint64) any {
+	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_quota_upsert"}, time.Now())
+	var req structs.QuotaUpsertRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
+
+	if err := n.state.UpsertQuotaSpecs(index, req.Quotas); err != nil {
+		n.logger.Error("UpsertQuotaSpecs failed", "error", err)
+		return err
+	}
+
+	// Quota changes may unblock evals previously blocked on these quotas.
+	for _, spec := range req.Quotas {
+		if spec != nil {
+			n.blockedEvals.UnblockQuota(spec.Name, index)
+		}
+	}
+
+	return nil
+}
+
+// applyQuotaDelete is used to delete a set of quota specs
+func (n *nomadFSM) applyQuotaDelete(buf []byte, index uint64) any {
+	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_quota_delete"}, time.Now())
+	var req structs.QuotaDeleteRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
+
+	if err := n.state.DeleteQuotaSpecs(index, req.Names); err != nil {
+		n.logger.Error("DeleteQuotaSpecs failed", "error", err)
+		return err
+	}
+
+	for _, name := range req.Names {
+		n.blockedEvals.UnblockQuota(name, index)
 	}
 
 	return nil

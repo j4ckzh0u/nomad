@@ -3766,6 +3766,12 @@ func (s *StateStore) DeleteEval(index uint64, evals, allocs []string, userInitia
 		if err := s.deleteServiceRegistrationByAllocIDTxn(txn, index, alloc); err != nil {
 			return fmt.Errorf("service registration delete for alloc failed: %v", err)
 		}
+
+		if allocObj, ok := raw.(*structs.Allocation); ok {
+			if err := s.adjustQuotaUsage(index, txn, allocObj, -1); err != nil {
+				return fmt.Errorf("quota usage update for alloc delete failed: %v", err)
+			}
+		}
 	}
 
 	// Update the indexes
@@ -7123,7 +7129,7 @@ func (s *StateStore) upsertNamespaceImpl(index uint64, txn *txn, namespace *stru
 	}
 
 	// Reconcile changed quotas
-	return s.quotaReconcile(index, txn, ns.Quota, oldQuota)
+	return s.quotaReconcile(index, txn, ns.Name, ns.Quota, oldQuota)
 }
 
 // DeleteNamespaces is used to remove a set of namespaces

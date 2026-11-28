@@ -31,6 +31,8 @@ const (
 	TableCSIVolumes               = "csi_volumes"
 	TableCSIPlugins               = "csi_plugins"
 	TableTaskGroupHostVolumeClaim = "task_volume"
+	TableQuotas                   = "quotas"
+	TableQuotaUsages              = "quota_usages"
 )
 
 const (
@@ -104,6 +106,8 @@ func init() {
 		bindingRulesTableSchema,
 		hostVolumeTableSchema,
 		taskGroupHostVolumeClaimSchema,
+		quotaTableSchema,
+		quotaUsageTableSchema,
 	}...)
 }
 
@@ -1691,6 +1695,40 @@ func taskGroupHostVolumeClaimSchema() *memdb.TableSchema {
 				Unique:       true,
 				Indexer: &memdb.StringFieldIndex{
 					Field: "ID",
+				},
+			},
+		},
+	}
+}
+
+// quotaTableSchema returns the MemDB schema for the quotas table.
+func quotaTableSchema() *memdb.TableSchema {
+	return &memdb.TableSchema{
+		Name: TableQuotas,
+		Indexes: map[string]*memdb.IndexSchema{
+			indexID: {
+				Name:         indexID,
+				AllowMissing: false,
+				Unique:       true,
+				Indexer: &memdb.StringFieldIndex{
+					Field: "Name",
+				},
+			},
+		},
+	}
+}
+
+// quotaUsageTableSchema returns the MemDB schema for the quota usages table.
+func quotaUsageTableSchema() *memdb.TableSchema {
+	return &memdb.TableSchema{
+		Name: TableQuotaUsages,
+		Indexes: map[string]*memdb.IndexSchema{
+			indexID: {
+				Name:         indexID,
+				AllowMissing: false,
+				Unique:       true,
+				Indexer: &memdb.StringFieldIndex{
+					Field: "Name",
 				},
 			},
 		},

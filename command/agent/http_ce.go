@@ -14,10 +14,11 @@ func (s *HTTPServer) registerEnterpriseHandlers() {
 	s.mux.HandleFunc("/v1/sentinel/policies", s.wrap(s.entOnly))
 	s.mux.HandleFunc("/v1/sentinel/policy/", s.wrap(s.entOnly))
 
-	s.mux.HandleFunc("/v1/quotas", s.wrap(s.entOnly))
-	s.mux.HandleFunc("/v1/quota-usages", s.wrap(s.entOnly))
-	s.mux.HandleFunc("/v1/quota/", s.wrap(s.entOnly))
-	s.mux.HandleFunc("/v1/quota", s.wrap(s.entOnly))
+	// Community quota support implemented in this fork.
+	s.mux.HandleFunc("/v1/quotas", s.wrap(s.quotasList))
+	s.mux.HandleFunc("/v1/quota-usages", s.wrap(s.quotaUsageList))
+	s.mux.HandleFunc("/v1/quota/", s.wrap(s.quotaSpecific))
+	s.mux.HandleFunc("/v1/quota", s.wrap(s.quotaUpsert))
 
 	s.mux.HandleFunc("/v1/recommendation", s.wrap(s.entOnly))
 	s.mux.HandleFunc("/v1/recommendations", s.wrap(s.entOnly))
