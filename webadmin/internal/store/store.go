@@ -155,6 +155,19 @@ CREATE TABLE IF NOT EXISTS user_identities (
   UNIQUE(provider, issuer, sub)
 );
 CREATE INDEX IF NOT EXISTS idx_identities_user ON user_identities(user_id);
+
+CREATE TABLE IF NOT EXISTS backups (
+  id TEXT PRIMARY KEY,
+  filename TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  size INTEGER NOT NULL,
+  checksum TEXT NOT NULL,
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  restored_at INTEGER NOT NULL DEFAULT 0,
+  restored_by TEXT NOT NULL DEFAULT '',
+  data BLOB NOT NULL
+);
 `
 
 // ---------- users ----------
@@ -487,6 +500,7 @@ func (s *Store) SeedRBAC() error {
 		{"quota", "read"}, {"quota", "write"},
 		{"sso", "read"}, {"sso", "write"},
 		{"admin", "users"}, {"admin", "audit"}, {"admin", "*"},
+		{"backup", "read"}, {"backup", "write"},
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -505,7 +519,7 @@ func (s *Store) SeedRBAC() error {
 		permID[p[0]+":"+p[1]] = id
 	}
 	roles := map[string][]string{
-		"admin": {"cluster:read", "cluster:write", "cluster:delete", "admin:users", "admin:audit", "admin:*", "sso:read", "sso:write"},
+		"admin": {"cluster:read", "cluster:write", "cluster:delete", "admin:users", "admin:audit", "admin:*", "sso:read", "sso:write", "backup:read", "backup:write"},
 		"operator": {"cluster:read", "cluster:write", "job:read", "job:write", "job:stop", "job:purge", "job:scale", "job:dispatch",
 			"alloc:read", "alloc:logs", "alloc:exec", "alloc:restart", "alloc:stop", "alloc:write",
 			"node:read", "node:drain", "deploy:read", "deploy:write", "deploy:promote", "deploy:pause", "deploy:fail",

@@ -49,6 +49,13 @@ func (h *Handler) NewRouter() http.Handler {
 			r.With(auth.RequirePerm(h.Store, "sso", "write")).Put("/sso/oidc", h.putOIDCConfig)
 			r.With(auth.RequirePerm(h.Store, "sso", "write")).Post("/sso/oidc/test", h.testOIDC)
 
+			// Platform backup / restore.
+			r.With(auth.RequirePerm(h.Store, "backup", "read")).Get("/backups", h.listBackups)
+			r.With(auth.RequirePerm(h.Store, "backup", "write")).Post("/backups", h.createBackup)
+			r.With(auth.RequirePerm(h.Store, "backup", "read")).Get("/backups/{bid}/download", h.downloadBackup)
+			r.With(auth.RequirePerm(h.Store, "backup", "write")).Post("/backups/{bid}/restore", h.restoreBackup)
+			r.With(auth.RequirePerm(h.Store, "backup", "write")).Delete("/backups/{bid}", h.deleteBackup)
+
 			// Cluster registry.
 			r.Get("/clusters", h.listClusters)
 			r.With(auth.RequirePerm(h.Store, "cluster", "write")).Post("/clusters", h.createCluster)
