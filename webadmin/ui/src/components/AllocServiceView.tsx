@@ -1,10 +1,13 @@
+import { lazy, Suspense } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Card, Col, Descriptions, Progress, Row, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, Card, Col, Descriptions, Progress, Row, Spin, Table, Tabs, Tag, Typography } from 'antd'
 import { api } from '../api/client'
 import { useI18n } from '../i18n'
 import { useCan } from '../perm'
 import { LogsPanel, FilesPanel } from './AllocPanels'
-import ExecTerminal from '../pages/ExecTerminal'
+
+// xterm is heavy; load it only when the Exec tab is first opened.
+const ExecTerminal = lazy(() => import('../pages/ExecTerminal'))
 
 interface PortMap {
   label: string
@@ -257,7 +260,15 @@ export default function AllocServiceView({ clusterId, allocId }: { clusterId: st
     { key: 'files', label: t('svc.files'), children: <FilesPanel clusterId={clusterId} allocId={allocId} /> },
   ]
   if (can('alloc', 'exec')) {
-    items.push({ key: 'exec', label: t('svc.exec'), children: <ExecTerminal clusterId={clusterId} allocId={allocId} /> })
+    items.push({
+      key: 'exec',
+      label: t('svc.exec'),
+      children: (
+        <Suspense fallback={<div style={{ padding: 48, textAlign: 'center' }}><Spin /></div>}>
+          <ExecTerminal clusterId={clusterId} allocId={allocId} />
+        </Suspense>
+      ),
+    })
   }
   return <Tabs items={items} />
 }

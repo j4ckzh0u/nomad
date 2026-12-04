@@ -8,6 +8,7 @@ import {
   DashboardOutlined,
   DeploymentUnitOutlined,
   FileTextOutlined,
+  CloudDownloadOutlined,
   GlobalOutlined,
   LogoutOutlined,
   RetweetOutlined,
@@ -99,6 +100,7 @@ export default function Layout() {
       key: 'g-system', type: 'group' as const, label: t('menu.group.system'),
       children: [
         mi('/clusters', <DashboardOutlined />, 'menu.clusters'),
+        mi('/backups', <CloudDownloadOutlined />, 'menu.backups'),
         mi('/audit', <AuditOutlined />, 'menu.audit'),
       ],
     },

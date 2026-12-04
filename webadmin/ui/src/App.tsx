@@ -29,6 +29,7 @@ const DeploymentsPage = lazy(() => import('./pages/Deployments'))
 const OperatorPage = lazy(() => import('./pages/Operator'))
 const MetricsPage = lazy(() => import('./pages/Metrics'))
 const SSOPage = lazy(() => import('./pages/SSO'))
+const BackupPage = lazy(() => import('./pages/Backup'))
 
 export default function App() {
   const user = useAppStore((s) => s.user)
@@ -107,6 +108,7 @@ export default function App() {
         <Route path="/operator" element={<OperatorPage />} />
         <Route path="/metrics" element={<MetricsPage />} />
         <Route path="/sso" element={<SSOPage />} />
+        <Route path="/backups" element={<BackupPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

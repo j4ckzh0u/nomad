@@ -148,6 +148,14 @@ export const api = {
   listRoles: () => request<Role[]>('/api/v1/roles'),
   listAudit: () => request<AuditEntry[]>('/api/v1/audit'),
 
+  listBackups: () => request<Backup[]>('/api/v1/backups'),
+  createBackup: (note: string) =>
+    request<Backup>('/api/v1/backups', { method: 'POST', body: JSON.stringify({ note }) }),
+  downloadBackupUrl: (id: string) => `/api/v1/backups/${id}/download`,
+  restoreBackup: (id: string) =>
+    request<{ status: string; backup: Backup }>(`/api/v1/backups/${id}/restore`, { method: 'POST' }),
+  deleteBackup: (id: string) => request(`/api/v1/backups/${id}`, { method: 'DELETE' }),
+
   oidcEnabled: () => request<{ enabled: boolean }>('/api/v1/auth/oidc/enabled'),
   getOIDCConfig: () => request<OIDCConfigView>('/api/v1/sso/oidc'),
   putOIDCConfig: (c: OIDCConfigInput) =>
@@ -186,4 +194,16 @@ export interface OIDCTestResult {
   authorization_endpoint?: string
   token_endpoint?: string
   jwks_uri?: string
+}
+
+export interface Backup {
+  id: string
+  filename: string
+  note: string
+  size: number
+  checksum: string
+  created_by: string
+  created_at: number
+  restored_at: number
+  restored_by: string
 }
