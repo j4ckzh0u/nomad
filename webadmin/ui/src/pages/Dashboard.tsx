@@ -27,6 +27,20 @@ interface NomadNode {
   SchedulingEligibility?: string
 }
 
+interface NomadEval {
+  ID: string
+  Type?: string
+  TriggeredBy?: string
+  JobID?: string
+  Status?: string
+  CreateTime?: number
+  ModifyTime?: number
+}
+
+function fmtNs(ns?: number) {
+  return ns && ns > 1e15 ? new Date(ns / 1e6).toLocaleTimeString() : '-'
+}
+
 export default function DashboardPage() {
   const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
@@ -71,6 +85,21 @@ export default function DashboardPage() {
     queryFn: () => api.proxy<NomadNode[]>(clusterId!, '/nodes'),
     enabled: !!clusterId,
     refetchInterval: 15_000,
+  })
+  // Nomad's /event/stream is an infinite stream; the evaluations list is the
+  // pollable equivalent for a "recent scheduling activity" view.
+  const evals = useQuery({
+    queryKey: ['recent-evals', clusterId],
+    queryFn: async () => {
+      const list = await api.proxy<NomadEval[]>(clusterId!, '/evaluations')
+      return (list ?? [])
+        .slice()
+        .sort((a, b) => (b.ModifyTime ?? b.CreateTime ?? 0) - (a.ModifyTime ?? a.CreateTime ?? 0))
+        .slice(0, 10)
+    },
+    enabled: !!clusterId,
+    refetchInterval: 15_000,
+    retry: false,
   })
 
   if (!clusterId) {
@@ -160,6 +189,36 @@ export default function DashboardPage() {
               dataIndex: 'SchedulingEligibility',
               render: (v?: string) => <Tag color={(v ?? 'eligible') === 'eligible' ? 'green' : 'orange'}>{v ?? 'eligible'}</Tag>,
             },
+          ]}
+        />
+      </Card>
+
+      <Card
+        title={t('dash.recentEvals')}
+        style={{ marginTop: 16 }}
+        loading={evals.isLoading}
+        extra={<Link to="/evaluations">{t('dash.viewAll')}</Link>}
+      >
+        <Table<NomadEval>
+          rowKey="ID"
+          size="small"
+          dataSource={evals.data ?? []}
+          pagination={false}
+          columns={[
+            { title: t('col.id'), dataIndex: 'ID', render: (v: string) => v.slice(0, 8) },
+            { title: t('svc.job'), dataIndex: 'JobID', render: (v?: string) => v ?? '-' },
+            { title: t('col.type'), dataIndex: 'Type', render: (v?: string) => v ?? '-' },
+            { title: t('dash.trigger'), dataIndex: 'TriggeredBy', render: (v?: string) => v ?? '-' },
+            {
+              title: t('col.status'),
+              dataIndex: 'Status',
+              render: (s?: string) => (
+                <Tag color={s === 'complete' ? 'green' : s === 'failed' ? 'red' : s === 'blocked' ? 'orange' : 'default'}>
+                  {s ?? '-'}
+                </Tag>
+              ),
+            },
+            { title: t('dash.time'), render: (_: unknown, e: NomadEval) => fmtNs(e.ModifyTime ?? e.CreateTime) },
           ]}
         />
       </Card>

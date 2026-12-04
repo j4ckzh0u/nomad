@@ -19,6 +19,38 @@ interface Service {
   CreateIndex?: number
 }
 
+interface HostNetworkInfo {
+  Name: string
+  CIDR?: string
+  Interface?: string
+  ReservedPorts?: string
+}
+
+interface NodeListEntry {
+  ID: string
+  Name: string
+}
+
+interface NodeDetail {
+  ID: string
+  Name: string
+  NodeResources?: {
+    Networks?: { Device?: string; CIDR?: string; IP?: string }[]
+    MinDynamicPort?: number
+    MaxDynamicPort?: number
+  }
+  HostNetworks?: Record<string, HostNetworkInfo>
+}
+
+interface HostNetworkRow {
+  node: string
+  name: string
+  cidr: string
+  iface: string
+  reserved: string
+  dynamic: string
+}
+
 export default function ServicesPage() {
   const { t } = useI18n()
   const clusterId = useAppStore((s) => s.clusterId)
@@ -29,6 +61,40 @@ export default function ServicesPage() {
     queryKey: ['services', clusterId, filter],
     queryFn: () => api.proxy<Service[]>(clusterId!, `/services?prefix=${encodeURIComponent(filter)}`),
     enabled: !!clusterId,
+  })
+
+  // Host networks live on each client node; aggregate them for a cluster view.
+  const hostNets = useQuery({
+    queryKey: ['host-networks', clusterId],
+    queryFn: async () => {
+      const nodes = await api.proxy<NodeListEntry[]>(clusterId!, '/nodes')
+      const details = await Promise.all(
+        (nodes ?? []).map((n) =>
+          api.proxy<NodeDetail>(clusterId!, `/node/${n.ID}`).catch(() => null),
+        ),
+      )
+      const rows: HostNetworkRow[] = []
+      for (const d of details) {
+        if (!d) continue
+        const nets = d.NodeResources?.Networks ?? []
+        const primary = nets[0]
+        const dynamic =
+          d.NodeResources?.MinDynamicPort && d.NodeResources?.MaxDynamicPort
+            ? `${d.NodeResources.MinDynamicPort}-${d.NodeResources.MaxDynamicPort}`
+            : '-'
+        const host = Object.values(d.HostNetworks ?? {})
+        if (host.length === 0 && primary) {
+          rows.push({ node: d.Name, name: 'default', cidr: primary.CIDR || primary.IP || '-', iface: primary.Device ?? '-', reserved: '-', dynamic })
+        }
+        for (const h of host) {
+          rows.push({ node: d.Name, name: h.Name, cidr: h.CIDR ?? '-', iface: h.Interface ?? '-', reserved: h.ReservedPorts || '-', dynamic })
+        }
+      }
+      return rows
+    },
+    enabled: !!clusterId,
+    refetchInterval: 60_000,
+    retry: false,
   })
 
   if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
@@ -65,6 +131,26 @@ export default function ServicesPage() {
           ]}
         />
         {svcs.data?.length === 0 && <Typography.Text type="secondary">{t('services.none')}</Typography.Text>}
+      </Card>
+
+      <Card title={t('services.hostNetworks')} style={{ marginTop: 16 }} loading={hostNets.isLoading}>
+        <Table<HostNetworkRow>
+          rowKey={(r) => `${r.node}/${r.name}`}
+          size="small"
+          dataSource={hostNets.data ?? []}
+          pagination={false}
+          columns={[
+            { title: t('col.node'), dataIndex: 'node' },
+            { title: t('col.name'), dataIndex: 'name', render: (v: string) => <Tag>{v}</Tag> },
+            { title: 'CIDR', dataIndex: 'cidr' },
+            { title: t('services.iface'), dataIndex: 'iface' },
+            { title: t('services.reservedPorts'), dataIndex: 'reserved' },
+            { title: t('services.dynamicPorts'), dataIndex: 'dynamic' },
+          ]}
+        />
+        {(hostNets.data?.length ?? 0) === 0 && !hostNets.isLoading && (
+          <Typography.Text type="secondary">{t('services.noHostNets')}</Typography.Text>
+        )}
       </Card>
 
       <Drawer title={detail?.Name} open={!!detail} onClose={() => setDetail(null)} width={560}>

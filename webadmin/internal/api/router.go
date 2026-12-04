@@ -130,6 +130,10 @@ func permForPath(method, path, rawQuery string) (string, string) {
 			return "job", "scale"
 		case "dispatch":
 			return "job", "dispatch"
+		case "force":
+			if strings.Contains(path, "/periodic/force") {
+				return "job", "dispatch"
+			}
 		}
 		return "job", action
 	case "allocations", "allocation":

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Input, message, Modal, Popconfirm, Space, Table, Tag, Typography } from 'antd'
+import { Button, Card, Input, message, Modal, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
 import { useAppStore } from '../store'
@@ -35,6 +35,9 @@ export default function AllocationsPage() {
   const qc = useQueryClient()
   const [jobFilter, setJobFilter] = useState('')
   const [openAlloc, setOpenAlloc] = useState<Allocation | null>(null)
+  const [signalOpen, setSignalOpen] = useState(false)
+  const [signal, setSignal] = useState('SIGHUP')
+  const [signalTask, setSignalTask] = useState<string | undefined>(undefined)
 
   const allocs = useQuery({
     queryKey: ['allocs', clusterId, jobFilter],
@@ -53,6 +56,16 @@ export default function AllocationsPage() {
         ? api.proxySend(clusterId!, `/allocation/${id}/stop`, 'PUT')
         : api.proxySend(clusterId!, `/client/allocation/${id}/restart`, 'PUT'),
     onSuccess: (_d, v) => { message.success(`alloc ${v.op} requested`); qc.invalidateQueries({ queryKey: ['allocs'] }) },
+    onError: (e) => message.error(e.message),
+  })
+
+  const sendSignal = useMutation({
+    mutationFn: () =>
+      api.proxySend(clusterId!, `/client/allocation/${openAlloc!.ID}/signal`, 'PUT', {
+        Signal: signal,
+        ...(signalTask ? { Task: signalTask } : {}),
+      }),
+    onSuccess: () => { message.success(t('alloc.signalDone')); setSignalOpen(false) },
     onError: (e) => message.error(e.message),
   })
 
@@ -130,8 +143,41 @@ export default function AllocationsPage() {
                   {t('alloc.restart')}
                 </Button>
               )}
+              {can('alloc', 'write') && (
+                <Button size="small" disabled={openAlloc.ClientStatus !== 'running'}
+                  onClick={() => { setSignalTask(undefined); setSignalOpen(true) }}>
+                  {t('alloc.signal')}
+                </Button>
+              )}
             </Space>
             <AllocServiceView clusterId={clusterId} allocId={openAlloc.ID} />
+            <Modal
+              title={t('alloc.signalTitle')}
+              open={signalOpen}
+              onCancel={() => setSignalOpen(false)}
+              onOk={() => sendSignal.mutate()}
+              confirmLoading={sendSignal.isPending}
+              okText={t('alloc.signalSend')}
+              cancelText={t('jd.cancel')}
+            >
+              <Space direction="vertical" style={{ width: '100%' }} size={12}>
+                <Typography.Text type="secondary">{t('alloc.signalDesc')}</Typography.Text>
+                <Select
+                  value={signal}
+                  onChange={setSignal}
+                  style={{ width: 200 }}
+                  options={['SIGHUP', 'SIGINT', 'SIGTERM', 'SIGQUIT', 'SIGUSR1', 'SIGUSR2', 'SIGWINCH'].map((s) => ({ value: s }))}
+                />
+                <Select
+                  allowClear
+                  placeholder={t('alloc.signalAllTasks')}
+                  value={signalTask}
+                  onChange={setSignalTask}
+                  style={{ width: 200 }}
+                  options={Object.keys(openAlloc.TaskStates ?? {}).map((n) => ({ value: n }))}
+                />
+              </Space>
+            </Modal>
           </>
         )}
       </Modal>

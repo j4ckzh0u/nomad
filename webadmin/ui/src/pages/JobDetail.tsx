@@ -210,6 +210,12 @@ export default function JobDetailPage() {
     onSuccess: () => { message.success(t('jd.scaleDone')); setScaleOpen(false); invalidate() },
     onError: (e) => message.error(e.message),
   })
+  const forceRun = useMutation({
+    mutationFn: () =>
+      api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}/periodic/force`, 'POST'),
+    onSuccess: () => { message.success(t('jd.forceDone')); invalidate() },
+    onError: (e) => message.error(e.message),
+  })
 
   if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
   if (job.isLoading) return <Card loading />
@@ -237,6 +243,7 @@ export default function JobDetailPage() {
             <Tag color={statusColor(j.Status)}>{j.Status ?? 'unknown'}</Tag>
             {j.Type && <Tag>{j.Type}</Tag>}
             {j.Dispatched && <Tag color="purple">{t('jd.dispatchedTag')}</Tag>}
+            {j.Periodic?.Enabled && <Tag color="geekblue">{t('jd.periodicTag')}</Tag>}
             {j.ParentID && <Tag color="cyan">child of {j.ParentID}</Tag>}
           </Space>
         }
@@ -250,6 +257,11 @@ export default function JobDetailPage() {
             )}
             {can('job', 'dispatch') && (
               <Button onClick={() => setDispatchOpen(true)}>{t('jd.dispatch')}</Button>
+            )}
+            {can('job', 'dispatch') && j.Periodic?.Enabled && (
+              <Popconfirm title={t('jd.forceQ')} onConfirm={() => forceRun.mutate()}>
+                <Button loading={forceRun.isPending}>{t('jd.forceRun')}</Button>
+              </Popconfirm>
             )}
             <Button icon={<ApiOutlined />} onClick={() => setRawOpen(true)}>{t('jd.rawSpec')}</Button>
             {can('job', 'write') && (
