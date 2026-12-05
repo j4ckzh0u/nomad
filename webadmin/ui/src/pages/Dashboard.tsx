@@ -102,52 +102,80 @@ export default function DashboardPage() {
     retry: false,
   })
 
-  if (!clusterId) {
-    return <Typography.Text type="secondary">{t('dash.selectCluster')}</Typography.Text>
-  }
-
   const h = health.data
   const showAggregate = (clusters.data?.length ?? 0) > 1
   const nodeList = nodes.data ?? []
   const jobList = jobs.data ?? []
 
+  const aggRows = (allHealth.data ?? []) as AggRow[]
+  const up = aggRows.filter((r) => r.health.status === 'up').length
+  const down = aggRows.length - up
+  const totalNodes = aggRows.reduce((n, r) => n + (r.health.nodes ?? 0), 0)
+  const totalJobs = aggRows.reduce((n, r) => n + (r.health.jobs ?? 0), 0)
+  const aggCard = showAggregate && (
+    <Card title={t('dash.allClusters')} size="small" style={{ marginBottom: 16 }} loading={allHealth.isLoading}>
+      <Table
+        rowKey={(r: AggRow) => r.cluster.id}
+        size="small"
+        dataSource={aggRows}
+        pagination={false}
+        onRow={(r) => ({
+          onClick: () => useAppStore.getState().setClusterId(r.cluster.id),
+          style: { cursor: 'pointer' },
+        })}
+        summary={() => (
+          <Table.Summary.Row>
+            <Table.Summary.Cell index={0}>
+              <Typography.Text strong>
+                {t('dash.totals')} ({up} {t('dash.up')} / {down} {t('dash.down')})
+              </Typography.Text>
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={1}>-</Table.Summary.Cell>
+            <Table.Summary.Cell index={2}>
+              <Tag color={down === 0 ? 'green' : 'red'}>{up}/{aggRows.length}</Tag>
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={3}>-</Table.Summary.Cell>
+            <Table.Summary.Cell index={4}>{totalNodes}</Table.Summary.Cell>
+            <Table.Summary.Cell index={5}>{totalJobs}</Table.Summary.Cell>
+          </Table.Summary.Row>
+        )}
+        columns={[
+          {
+            title: t('dash.cluster'),
+            render: (_: unknown, r: AggRow) => (
+              <span>
+                {r.cluster.name}
+                {clusterId && r.cluster.id === clusterId && <Tag color="blue" style={{ marginLeft: 8 }}>{t('dash.current')}</Tag>}
+              </span>
+            ),
+          },
+          { title: t('dash.addr'), render: (_: unknown, r: AggRow) => r.cluster.nomad_addr },
+          {
+            title: t('col.status'),
+            render: (_: unknown, r: AggRow) => (
+              <Tag color={r.health.status === 'up' ? 'green' : 'red'}>{r.health.status ?? '-'}</Tag>
+            ),
+          },
+          { title: t('dash.leader'), render: (_: unknown, r: AggRow) => r.health.leader ?? '-' },
+          { title: t('dash.nodes'), render: (_: unknown, r: AggRow) => r.health.nodes ?? '-' },
+          { title: t('dash.jobs'), render: (_: unknown, r: AggRow) => r.health.jobs ?? '-' },
+        ]}
+      />
+    </Card>
+  )
+
+  if (!clusterId) {
+    return (
+      <div className="page">
+        {aggCard}
+        <Typography.Text type="secondary">{t('dash.selectCluster')}</Typography.Text>
+      </div>
+    )
+  }
+
   return (
     <div className="page">
-      {showAggregate && (
-        <Card title={t('dash.allClusters')} size="small" style={{ marginBottom: 16 }} loading={allHealth.isLoading}>
-          <Table
-            rowKey={(r: AggRow) => r.cluster.id}
-            size="small"
-            dataSource={(allHealth.data ?? []) as AggRow[]}
-            pagination={false}
-            onRow={(r) => ({
-              onClick: () => useAppStore.getState().setClusterId(r.cluster.id),
-              style: { cursor: 'pointer' },
-            })}
-            columns={[
-              {
-                title: t('dash.cluster'),
-                render: (_: unknown, r: AggRow) => (
-                  <span>
-                    {r.cluster.name}
-                    {r.cluster.id === clusterId && <Tag color="blue" style={{ marginLeft: 8 }}>{t('dash.current')}</Tag>}
-                  </span>
-                ),
-              },
-              { title: t('dash.addr'), render: (_: unknown, r: AggRow) => r.cluster.nomad_addr },
-              {
-                title: t('col.status'),
-                render: (_: unknown, r: AggRow) => (
-                  <Tag color={r.health.status === 'up' ? 'green' : 'red'}>{r.health.status ?? '-'}</Tag>
-                ),
-              },
-              { title: t('dash.leader'), render: (_: unknown, r: AggRow) => r.health.leader ?? '-' },
-              { title: t('dash.nodes'), render: (_: unknown, r: AggRow) => r.health.nodes ?? '-' },
-              { title: t('dash.jobs'), render: (_: unknown, r: AggRow) => r.health.jobs ?? '-' },
-            ]}
-          />
-        </Card>
-      )}
+      {aggCard}
       <Row gutter={16}>
         <Col span={6}>
           <Card><Statistic title={t('dash.leader')} value={h?.leader ?? '-'} /></Card>
