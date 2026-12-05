@@ -41,6 +41,7 @@ WEBADMIN_ADDR=':8443' \
 | `-admin-username` / `WEBADMIN_ADMIN_USERNAME` | `admin` | 首个管理员用户名（仅空库时生效） |
 | `-admin-password` / `WEBADMIN_ADMIN_PASSWORD` | — | 首个管理员密码；**不设置则用 `admin` 并打 WARNING** |
 | `-secure-cookies` / `WEBADMIN_SECURE_COOKIES` | 关 | HTTPS 反代后开 Secure cookie |
+| `-trust-proxy` / `WEBADMIN_TRUST_PROXY` | 关 | 仅当所有流量都经过前置反代时开启；此时信任 `X-Forwarded-For` 取真实客户端 IP（限流与审计按此 IP 记录）。直连暴露时切勿开启，否则客户端可伪造 IP 绕过限流 |
 | `-max-login-fails` / `WEBADMIN_MAX_LOGIN_FAILS` | `5` | 每 IP 5 分钟内失败次数上限，`0` 关闭 |
 | `WEBADMIN_TOKEN_KEY` | 自动生成 | 64 位 hex 或任意口令；不设则在 data-dir 生成 `token.key`（0600） |
 | `WEBADMIN_BASE_URL` | 自动探测 | webadmin 的外部 URL（如 `https://wa.example.com`），OIDC 回调地址依赖它；反代后必设 |
@@ -63,6 +64,7 @@ WEBADMIN_ADDR=':8443' \
 
 - [ ] 设置 `WEBADMIN_ADMIN_PASSWORD`（否则默认密码 `admin`）
 - [ ] HTTPS 反代（Caddy/Nginx）终结 TLS，`WEBADMIN_SECURE_COOKIES=1`
+- [ ] 所有流量走反代时设 `WEBADMIN_TRUST_PROXY=1`（限流和审计按真实客户端 IP 生效）；同时设 `WEBADMIN_BASE_URL`（OIDC 回调依赖）
 - [ ] 备份 `data-dir`（SQLite + token.key 一起备份，否则集群 token 无法解密）
 - [ ] 如需固定加密密钥，设置 `WEBADMIN_TOKEN_KEY` 并妥善保管
 - [ ] 防火墙只放行管理端口；webadmin 本身不暴露 Nomad token
