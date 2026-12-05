@@ -75,15 +75,15 @@ type identitySnapshot struct {
 // are intentionally excluded: sessions are cleared on restore, audit history
 // is append-only and stays with the live DB.
 type snapshot struct {
-	SchemaVersion int             `json:"schema_version"`
-	CreatedAt     int64           `json:"created_at"`
-	Users         []*userSnapshot `json:"users"`
+	SchemaVersion int                `json:"schema_version"`
+	CreatedAt     int64              `json:"created_at"`
+	Users         []*userSnapshot    `json:"users"`
 	Clusters      []*clusterSnapshot `json:"clusters"`
-	Roles         []*Role         `json:"roles"`
-	Permissions   []*Permission   `json:"permissions"`
+	Roles         []*Role            `json:"roles"`
+	Permissions   []*Permission      `json:"permissions"`
 	RolePerms     []rolePermSnapshot `json:"role_permissions"`
 	UserRoles     []userRoleSnapshot `json:"user_roles"`
-	OIDC          *oidcSnapshot   `json:"oidc_config,omitempty"`
+	OIDC          *oidcSnapshot      `json:"oidc_config,omitempty"`
 	Identities    []identitySnapshot `json:"user_identities"`
 }
 

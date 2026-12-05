@@ -20,12 +20,13 @@ import (
 
 func main() {
 	var (
-		addr      = flag.String("addr", envOr("WEBADMIN_ADDR", ":8080"), "listen address")
-		dataDir   = flag.String("data-dir", envOr("WEBADMIN_DATA_DIR", "./data"), "data directory")
-		adminPass = flag.String("admin-password", envOr("WEBADMIN_ADMIN_PASSWORD", ""), "bootstrap admin password (first run only)")
-		adminUser = flag.String("admin-username", envOr("WEBADMIN_ADMIN_USERNAME", "admin"), "bootstrap admin username")
-		secureCk  = flag.Bool("secure-cookies", envBool("WEBADMIN_SECURE_COOKIES"), "set Secure flag on session cookie (enable behind HTTPS)")
-		maxFails  = flag.Int("max-login-fails", envInt("WEBADMIN_MAX_LOGIN_FAILS", 5), "failed logins per IP per 5min before lockout (0 disables)")
+		addr       = flag.String("addr", envOr("WEBADMIN_ADDR", ":8080"), "listen address")
+		dataDir    = flag.String("data-dir", envOr("WEBADMIN_DATA_DIR", "./data"), "data directory")
+		adminPass  = flag.String("admin-password", envOr("WEBADMIN_ADMIN_PASSWORD", ""), "bootstrap admin password (first run only)")
+		adminUser  = flag.String("admin-username", envOr("WEBADMIN_ADMIN_USERNAME", "admin"), "bootstrap admin username")
+		secureCk   = flag.Bool("secure-cookies", envBool("WEBADMIN_SECURE_COOKIES"), "set Secure flag on session cookie (enable behind HTTPS)")
+		maxFails   = flag.Int("max-login-fails", envInt("WEBADMIN_MAX_LOGIN_FAILS", 5), "failed logins per IP per 5min before lockout (0 disables)")
+		trustProxy = flag.Bool("trust-proxy", envBool("WEBADMIN_TRUST_PROXY"), "trust X-Forwarded-For from a fronting reverse proxy (enable only when all clients come via the proxy)")
 	)
 	flag.Parse()
 
@@ -80,6 +81,7 @@ func main() {
 		Config: api.Config{
 			AdminPassword: *adminPass,
 			BaseURL:       envOr("WEBADMIN_BASE_URL", ""),
+			TrustProxy:    *trustProxy,
 		},
 	}
 

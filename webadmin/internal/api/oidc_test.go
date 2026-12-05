@@ -128,4 +128,3 @@ func TestOIDCStateSignVerify(t *testing.T) {
 		t.Fatal("garbage accepted")
 	}
 }
-

@@ -215,7 +215,7 @@ func (h *Handler) oidcCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Resolve platform user.
-	u, err := h.resolveOIDCUser(cfg, claims, clientIP(r), r.UserAgent())
+	u, err := h.resolveOIDCUser(cfg, claims, h.clientIP(r), r.UserAgent())
 	if err != nil {
 		fail(err.Error())
 		return
@@ -226,7 +226,7 @@ func (h *Handler) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		fail("session error")
 		return
 	}
-	if err := h.Store.CreateSession(store.HashToken(token), u.ID, auth.SessionTTL, clientIP(r), r.UserAgent()); err != nil {
+	if err := h.Store.CreateSession(store.HashToken(token), u.ID, auth.SessionTTL, h.clientIP(r), r.UserAgent()); err != nil {
 		fail("session error")
 		return
 	}
@@ -480,7 +480,7 @@ func (h *Handler) testOIDC(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = p.Claims(&meta)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok": true,
+		"ok":                     true,
 		"authorization_endpoint": ep.AuthURL,
 		"token_endpoint":         ep.TokenURL,
 		"jwks_uri":               meta.JWKSURI,

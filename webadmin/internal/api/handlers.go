@@ -30,6 +30,7 @@ type Handler struct {
 type Config struct {
 	AdminPassword string // bootstrap password for the initial admin user
 	BaseURL       string // external base URL for OIDC redirects; "" = derive from request
+	TrustProxy    bool   // trust X-Forwarded-For/X-Real-IP from a fronting proxy
 }
 
 type ctxKey int
@@ -57,7 +58,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid body")
 		return
 	}
-	token, u, err := h.Auth.Login(req.Username, req.Password, clientIP(r), r.UserAgent())
+	token, u, err := h.Auth.Login(req.Username, req.Password, h.clientIP(r), r.UserAgent())
 	if err != nil {
 		if errors.Is(err, auth.ErrRateLimited) {
 			h.Audit.Record(r, "", "auth.login.ratelimited", http.StatusTooManyRequests, req.Username)
@@ -360,9 +361,17 @@ func (h *Handler) listAudit(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, entries)
 }
 
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		return xff
+// clientIP resolves the caller IP. Forwarded headers are only honored when a
+// trusted proxy is configured — otherwise any client could spoof its IP and
+// defeat the login rate limiter and audit trail.
+func (h *Handler) clientIP(r *http.Request) string {
+	if h.Config.TrustProxy {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			if i := strings.IndexByte(xff, ','); i >= 0 {
+				return strings.TrimSpace(xff[:i])
+			}
+			return strings.TrimSpace(xff)
+		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
