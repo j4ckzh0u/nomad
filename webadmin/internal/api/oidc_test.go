@@ -29,7 +29,8 @@ func TestResolveOIDCUser(t *testing.T) {
 		AdminGroups: "platform-admins", GroupsClaim: "groups",
 	}
 	claims := func(sub, user, email string, groups ...string) map[string]any {
-		m := map[string]any{"sub": sub, "preferred_username": user, "email": email, "name": user}
+		m := map[string]any{"sub": sub, "preferred_username": user, "email": email,
+			"name": user, "email_verified": true}
 		if len(groups) > 0 {
 			m["groups"] = groups
 		}
@@ -58,13 +59,23 @@ func TestResolveOIDCUser(t *testing.T) {
 		t.Fatalf("re-resolve: %v %v", u2, err)
 	}
 
-	// 3. Different sub, same username → links identity to existing account.
-	u3, err := h.resolveOIDCUser(cfg, claims("sub-2", "alice", "alice@example.com"), "", "")
-	if err != nil || u3.ID != u.ID {
-		t.Fatalf("username link: %v %v", u3, err)
+	// 3. Different sub, same username → NO takeover: auto-provision hits the
+	// UNIQUE username constraint and denies instead of binding to the account.
+	if _, err := h.resolveOIDCUser(cfg, claims("sub-2", "alice", "other@example.com"), "", ""); err == nil {
+		t.Fatal("username collision must not link")
 	}
-	if uid, _ := h.Store.UserByIdentity("oidc", cfg.Issuer, "sub-2"); uid != u.ID {
-		t.Fatal("sub-2 not linked")
+
+	// 3b. Different sub, same VERIFIED email → links to the existing account.
+	u3b, err := h.resolveOIDCUser(cfg, claims("sub-2b", "alice2", "alice@example.com"), "", "")
+	if err != nil || u3b.ID != u.ID {
+		t.Fatalf("verified email should link: %v %v", u3b, err)
+	}
+
+	// 3c. Unverified email never links or passes the domain allowlist.
+	unverified := claims("sub-2d", "eve", "alice@example.com")
+	unverified["email_verified"] = false
+	if _, err := h.resolveOIDCUser(cfg, unverified, "", ""); err == nil {
+		t.Fatal("expected rejection when email_verified=false")
 	}
 
 	// 4. Email domain allowlist rejects foreign domains.

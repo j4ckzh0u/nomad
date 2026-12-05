@@ -36,8 +36,14 @@ export default function DeploymentsPage() {
   const invalidate = () => qc.invalidateQueries({ queryKey: ['deployments', clusterId] })
 
   const act = useMutation({
-    mutationFn: ({ id, op }: { id: string; op: string }) =>
-      api.proxySend(clusterId!, `/deployment/${op}/${id}`, 'PUT', {}),
+    // Agent handlers require DeploymentID in the body (matching the URL id);
+    // promote defaults to all canaries, pause=true actually pauses.
+    mutationFn: ({ id, op }: { id: string; op: string }) => {
+      const body: Record<string, unknown> = { DeploymentID: id }
+      if (op === 'promote') body.All = true
+      if (op === 'pause') body.Pause = true
+      return api.proxySend(clusterId!, `/deployment/${op}/${id}`, 'PUT', body)
+    },
     onSuccess: (_, v) => { message.success(t('dep.ok').replace('{op}', v.op)); invalidate() },
     onError: (e) => message.error(e.message),
   })

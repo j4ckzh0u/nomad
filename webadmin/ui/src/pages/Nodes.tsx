@@ -13,7 +13,7 @@ interface Node {
   Status: string
   Datacenter?: string
   SchedulingEligibility?: string
-  Drain?: { DesiredTransition?: string; Deadline?: number } | null
+  Drain?: boolean
   NodePool?: string
 }
 
@@ -79,7 +79,8 @@ export default function NodesPage() {
 
   if (!clusterId) return <Card>{t('common.selectCluster')}</Card>
 
-  const isDraining = (n: Node) => n.Drain?.DesiredTransition === 'drain'
+  // Nomad's node list exposes Drain as a boolean (true while draining).
+  const isDraining = (n: Node) => n.Drain === true
 
   return (
     <div className="page">

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -52,7 +53,8 @@ func (h *Handler) NewRouter() http.Handler {
 			// Platform backup / restore.
 			r.With(auth.RequirePerm(h.Store, "backup", "read")).Get("/backups", h.listBackups)
 			r.With(auth.RequirePerm(h.Store, "backup", "write")).Post("/backups", h.createBackup)
-			r.With(auth.RequirePerm(h.Store, "backup", "read")).Get("/backups/{bid}/download", h.downloadBackup)
+			// Download contains secrets (password hashes, tokens) — treat as write.
+			r.With(auth.RequirePerm(h.Store, "backup", "write")).Get("/backups/{bid}/download", h.downloadBackup)
 			r.With(auth.RequirePerm(h.Store, "backup", "write")).Post("/backups/{bid}/restore", h.restoreBackup)
 			r.With(auth.RequirePerm(h.Store, "backup", "write")).Delete("/backups/{bid}", h.deleteBackup)
 
@@ -111,6 +113,7 @@ func proxyPath(r *http.Request) string {
 }
 
 // permForPath maps a Nomad API path to (resource, action).
+// rawQuery is retained for signature compatibility.
 func permForPath(method, path, rawQuery string) (string, string) {
 	action := "read"
 	if method != http.MethodGet && method != http.MethodHead {
@@ -120,8 +123,10 @@ func permForPath(method, path, rawQuery string) (string, string) {
 	head := strings.SplitN(seg, "/", 2)[0]
 	switch head {
 	case "jobs", "job", "validate":
-		if method == http.MethodDelete && strings.Contains(rawQuery, "purge=true") {
-			return "job", "purge"
+		if method == http.MethodDelete {
+			if purge, err := strconv.ParseBool(queryValue(rawQuery, "purge")); err == nil && purge {
+				return "job", "purge"
+			}
 		}
 		switch lastSeg(path) {
 		case "stop":
@@ -195,6 +200,15 @@ func lastSeg(path string) string {
 		return ""
 	}
 	return parts[len(parts)-1]
+}
+
+// queryValue extracts one key from a raw query string using standard URL
+// parsing (values in keys, e.g. "x=purge=true", must not match).
+func queryValue(rawQuery, key string) string {
+	if q, err := url.ParseQuery(rawQuery); err == nil {
+		return q.Get(key)
+	}
+	return ""
 }
 
 // clusterProxy reverse-proxies /proxy/v1/* to the cluster's Nomad HTTP API.

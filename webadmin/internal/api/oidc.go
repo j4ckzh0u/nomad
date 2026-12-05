@@ -236,25 +236,28 @@ func (h *Handler) oidcCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 // resolveOIDCUser maps IdP claims to a platform user: existing identity →
-// username match (links identity) → auto-provision → deny.
+// verified-email match (links identity) → auto-provision → deny.
 func (h *Handler) resolveOIDCUser(cfg *store.OIDCConfig, claims map[string]any, ip, ua string) (*store.User, error) {
 	sub, _ := claims["sub"].(string)
 	if sub == "" {
 		return nil, errors.New("id_token missing sub")
 	}
 	email, _ := claims["email"].(string)
+	emailVerified := claimBool(claims, "email_verified")
 
-	// Email domain allowlist.
+	// Email domain allowlist: only trust verified emails.
 	if domains := store.SplitList(cfg.AllowedDomains); len(domains) > 0 {
 		ok := false
-		for _, d := range domains {
-			if strings.HasSuffix(strings.ToLower(email), "@"+strings.ToLower(d)) {
-				ok = true
-				break
+		if email != "" && emailVerified {
+			for _, d := range domains {
+				if strings.HasSuffix(strings.ToLower(email), "@"+strings.ToLower(d)) {
+					ok = true
+					break
+				}
 			}
 		}
 		if !ok {
-			return nil, errors.New("email domain not allowed")
+			return nil, errors.New("verified email in allowed domain required")
 		}
 	}
 
@@ -280,17 +283,21 @@ func (h *Handler) resolveOIDCUser(cfg *store.OIDCConfig, claims map[string]any, 
 		displayName = username
 	}
 
-	// 2. Username match → link identity to existing account.
-	if u, err := h.Store.GetUserByUsername(username); err == nil {
-		if u.Status != "active" {
-			return nil, errors.New("account disabled")
+	// 2. Verified-email match → link identity to an existing account.
+	// Matching by unverified username/email claims would let anyone who can
+	// register an IdP account take over the colliding platform account.
+	if email != "" && emailVerified {
+		if u, err := h.Store.GetUserByEmail(email); err == nil {
+			if u.Status != "active" {
+				return nil, errors.New("account disabled")
+			}
+			_ = h.Store.LinkIdentity("oidc", cfg.Issuer, sub, u.ID, email)
+			h.applyGroupRoles(cfg, claims, u)
+			return u, nil
 		}
-		_ = h.Store.LinkIdentity("oidc", cfg.Issuer, sub, u.ID, email)
-		h.applyGroupRoles(cfg, claims, u)
-		return u, nil
 	}
 
-	// 3. Auto-provision.
+	// 3. Auto-provision (never grants an existing account's identity).
 	if !cfg.AutoProvision {
 		return nil, errors.New("no platform account for " + username + " (auto-provision disabled)")
 	}
@@ -304,6 +311,18 @@ func (h *Handler) resolveOIDCUser(cfg *store.OIDCConfig, claims map[string]any, 
 	_ = h.Store.LinkIdentity("oidc", cfg.Issuer, sub, u.ID, email)
 	h.applyGroupRoles(cfg, claims, u)
 	return u, nil
+}
+
+// claimBool reads a boolean claim, tolerating string-typed values.
+func claimBool(claims map[string]any, key string) bool {
+	switch v := claims[key].(type) {
+	case bool:
+		return v
+	case string:
+		return strings.EqualFold(v, "true")
+	default:
+		return false
+	}
 }
 
 // applyGroupRoles grants admin when the user's IdP groups intersect admin_groups.

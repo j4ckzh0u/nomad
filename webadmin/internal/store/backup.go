@@ -128,10 +128,20 @@ func (s *Store) decryptBlob(blob []byte) ([]byte, error) {
 
 // ---------- snapshot build / parse ----------
 
+// buildSnapshot serializes the platform configuration inside a single read
+// transaction so concurrent writes cannot produce a torn (unrestorable)
+// snapshot — WAL mode gives every statement in the tx the same view.
 func (s *Store) buildSnapshot() ([]byte, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	q := func(query string) (*sql.Rows, error) { return tx.Query(query) }
+
 	snap := snapshot{SchemaVersion: SnapshotSchemaVersion, CreatedAt: time.Now().Unix()}
 
-	rows, err := s.db.Query(`SELECT id,username,password_hash,display_name,status,created_at FROM users ORDER BY id`)
+	rows, err := q(`SELECT id,username,password_hash,display_name,status,created_at FROM users ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +158,7 @@ func (s *Store) buildSnapshot() ([]byte, error) {
 		return nil, err
 	}
 
-	crows, err := s.db.Query(`SELECT ` + clusterCols + ` FROM clusters ORDER BY created_at`)
+	crows, err := q(`SELECT ` + clusterCols + ` FROM clusters ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -165,11 +175,11 @@ func (s *Store) buildSnapshot() ([]byte, error) {
 		return nil, err
 	}
 
-	if snap.Roles, err = s.ListRoles(); err != nil {
+	if snap.Roles, err = listRolesTx(tx); err != nil {
 		return nil, err
 	}
 
-	prows, err := s.db.Query(`SELECT id,resource,action FROM permissions ORDER BY id`)
+	prows, err := q(`SELECT id,resource,action FROM permissions ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -186,7 +196,7 @@ func (s *Store) buildSnapshot() ([]byte, error) {
 		return nil, err
 	}
 
-	rprows, err := s.db.Query(`SELECT role_id,permission_id FROM role_permissions ORDER BY role_id,permission_id`)
+	rprows, err := q(`SELECT role_id,permission_id FROM role_permissions ORDER BY role_id,permission_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +213,7 @@ func (s *Store) buildSnapshot() ([]byte, error) {
 		return nil, err
 	}
 
-	urrows, err := s.db.Query(`SELECT user_id,role_id,COALESCE(cluster_id,'') FROM user_roles ORDER BY user_id,role_id,cluster_id`)
+	urrows, err := q(`SELECT user_id,role_id,COALESCE(cluster_id,'') FROM user_roles ORDER BY user_id,role_id,cluster_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -220,13 +230,13 @@ func (s *Store) buildSnapshot() ([]byte, error) {
 		return nil, err
 	}
 
-	if cfg, err := s.GetOIDCConfig(); err == nil && cfg.Issuer != "" {
+	if cfg, err := s.getOIDCConfigTx(tx); err == nil && cfg.Issuer != "" {
 		snap.OIDC = &oidcSnapshot{OIDCConfig: *cfg, ClientSecret: cfg.ClientSecret}
 	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
 
-	irows, err := s.db.Query(`SELECT provider,issuer,sub,user_id,email,created_at FROM user_identities ORDER BY id`)
+	irows, err := q(`SELECT provider,issuer,sub,user_id,email,created_at FROM user_identities ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -243,7 +253,31 @@ func (s *Store) buildSnapshot() ([]byte, error) {
 		return nil, err
 	}
 
-	return json.Marshal(snap)
+	raw, err := json.Marshal(snap)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return raw, nil
+}
+
+func listRolesTx(tx *sql.Tx) ([]*Role, error) {
+	rows, err := tx.Query(`SELECT id,name,description FROM roles ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Role
+	for rows.Next() {
+		var r Role
+		if err := rows.Scan(&r.ID, &r.Name, &r.Description); err != nil {
+			return nil, err
+		}
+		out = append(out, &r)
+	}
+	return out, rows.Err()
 }
 
 func parseSnapshot(raw []byte) (*snapshot, error) {

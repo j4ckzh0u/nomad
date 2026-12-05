@@ -108,8 +108,12 @@ export default function StoragePage() {
     mutationFn: () => {
       let body: unknown
       try { body = JSON.parse(regJson) } catch { throw new Error(t('stor.badJson')) }
+      // Nomad expects wrappers: {Volumes:[...]} for CSI, {Volume:{...}} for host.
       const path = regOpen === 'host' ? '/volume/host/register' : '/volumes'
-      return api.proxySend(clusterId!, path, 'POST', body)
+      const payload = regOpen === 'host'
+        ? { Volume: body }
+        : { Volumes: Array.isArray(body) ? body : [body] }
+      return api.proxySend(clusterId!, path, 'POST', payload)
     },
     onSuccess: () => { message.success(t('stor.regDone')); setRegOpen(''); invalidate() },
     onError: (e) => message.error(e.message),
@@ -117,7 +121,13 @@ export default function StoragePage() {
 
   const csiOp = useMutation({
     mutationFn: ({ id, op }: { id: string; op: 'create' | 'delete' | 'detach' }) =>
-      api.proxySend(clusterId!, `/volume/csi/${encodeURIComponent(id)}/${op}`, op === 'create' ? 'PUT' : 'DELETE'),
+      api.proxySend(
+        clusterId!,
+        `/volume/csi/${encodeURIComponent(id)}/${op}`,
+        op === 'create' ? 'PUT' : 'DELETE',
+        // create requires a body (CSIVolumeCreateRequest); delete/detach take none.
+        op === 'create' ? { Volumes: [{ ID: id }] } : undefined,
+      ),
     onSuccess: (_d, v) => { message.success(t('stor.volOp').replace('{op}', v.op)); invalidate() },
     onError: (e) => message.error(e.message),
   })

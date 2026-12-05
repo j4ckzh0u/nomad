@@ -59,6 +59,17 @@ func (s *Store) GetOIDCConfig() (*OIDCConfig, error) {
 	return c, err
 }
 
+// getOIDCConfigTx reads the config within an existing transaction (snapshot
+// consistency during backup builds).
+func (s *Store) getOIDCConfigTx(tx *sql.Tx) (*OIDCConfig, error) {
+	c, err := s.scanOIDC(tx.QueryRow(`SELECT ` + oidcCols + ` FROM oidc_config WHERE id=1`))
+	if errors.Is(err, sql.ErrNoRows) {
+		return &OIDCConfig{Scopes: "openid email profile", UsernameClaim: "preferred_username",
+			GroupsClaim: "groups", DefaultRole: "viewer"}, nil
+	}
+	return c, err
+}
+
 // SaveOIDCConfig upserts the config. An empty ClientSecret keeps the stored one.
 func (s *Store) SaveOIDCConfig(c *OIDCConfig) error {
 	secret := c.ClientSecret
@@ -104,6 +115,20 @@ func (s *Store) UserByIdentity(provider, issuer, sub string) (int64, error) {
 	err := s.db.QueryRow(`SELECT user_id FROM user_identities WHERE provider=? AND issuer=? AND sub=?`,
 		provider, issuer, sub).Scan(&uid)
 	return uid, err
+}
+
+// UserByEmail resolves a user via a previously linked identity's email.
+// Only emails recorded from a verified IdP claim at link time are considered.
+func (s *Store) GetUserByEmail(email string) (*User, error) {
+	if email == "" {
+		return nil, sql.ErrNoRows
+	}
+	var uid int64
+	err := s.db.QueryRow(`SELECT user_id FROM user_identities WHERE email=? LIMIT 1`, email).Scan(&uid)
+	if err != nil {
+		return nil, err
+	}
+	return s.GetUser(uid)
 }
 
 // LinkIdentity records a provider identity for a user (idempotent).

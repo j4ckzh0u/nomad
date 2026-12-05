@@ -102,11 +102,16 @@ export function LogsPanel({ clusterId, allocId }: { clusterId: string; allocId: 
     ),
     enabled: !!jobId,
   })
+  // Nomad's ?task= expects the bare task name (alloc TaskStates are keyed by
+  // task name only); qualify the display label instead.
   const tasks = (job.data?.TaskGroups ?? []).flatMap((g) =>
     (g.Tasks ?? []).map((t) => `${g.Name}.${t.Name}`),
   )
+  const taskNames = (job.data?.TaskGroups ?? []).flatMap((g) =>
+    (g.Tasks ?? []).map((x) => x.Name),
+  )
   const [task, setTask] = useState('')
-  const effectiveTask = task || tasks[0] || ''
+  const effectiveTask = task || taskNames[0] || ''
   const [logType, setLogType] = useState<'stdout' | 'stderr'>('stdout')
   const [lines, setLines] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
@@ -163,7 +168,7 @@ export function LogsPanel({ clusterId, allocId }: { clusterId: string; allocId: 
           value={effectiveTask || undefined}
           onChange={setTask}
           loading={job.isLoading}
-          options={tasks.map((t) => ({ value: t, label: t }))}
+          options={taskNames.map((name, i) => ({ value: name, label: tasks[i] ?? name }))}
           placeholder={t('logs.task')}
         />
         <Select

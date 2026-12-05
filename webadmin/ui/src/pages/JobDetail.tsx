@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import {
   Alert, Button, Card, Col, Descriptions, Drawer, Input, InputNumber, Modal, Popconfirm,
-  Row, Space, Statistic, Table, Tabs, Tag, Typography, message,
+  Row, Select, Space, Statistic, Table, Tabs, Tag, Typography, message,
 } from 'antd'
 import { ApiOutlined } from '@ant-design/icons'
 import { api } from '../api/client'
@@ -159,6 +159,7 @@ export default function JobDetailPage() {
   const qc = useQueryClient()
   const [scaleOpen, setScaleOpen] = useState(false)
   const [scaleCount, setScaleCount] = useState(1)
+  const [scaleGroup, setScaleGroup] = useState<string | null>(null)
   const [dispatchOpen, setDispatchOpen] = useState(false)
   const [dispatchMeta, setDispatchMeta] = useState('{}')
   const [rawOpen, setRawOpen] = useState(false)
@@ -205,8 +206,12 @@ export default function JobDetailPage() {
     onError: (e) => message.error(e.message),
   })
   const scale = useMutation({
-    mutationFn: (count: number) =>
-      api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}/scale`, 'PUT', { Count: count }),
+    mutationFn: (v: { group: string; count: number }) =>
+      api.proxySend(clusterId!, `/job/${encodeURIComponent(id)}/scale`, 'PUT', {
+        Count: v.count,
+        Target: { Job: id, Group: v.group },
+        Message: 'scaled via webadmin',
+      }),
     onSuccess: () => { message.success(t('jd.scaleDone')); setScaleOpen(false); invalidate() },
     onError: (e) => message.error(e.message),
   })
@@ -406,8 +411,18 @@ export default function JobDetailPage() {
       </Drawer>
 
       <Modal title={`${t('jd.scaleTitle')} ${id}`} open={scaleOpen} onCancel={() => setScaleOpen(false)}
-        onOk={() => scale.mutate(scaleCount)} confirmLoading={scale.isPending}>
+        onOk={() => scale.mutate({ group: scaleGroup ?? groups[0]?.Name ?? '', count: scaleCount })}
+        confirmLoading={scale.isPending}>
         <p>{t('jd.scaleDesc')}</p>
+        {groups.length > 1 && (
+          <Select
+            style={{ width: 240, marginBottom: 12 }}
+            placeholder={t('jd.scaleGroupPh')}
+            value={scaleGroup ?? groups[0]?.Name}
+            onChange={setScaleGroup}
+            options={groups.map((g) => ({ value: g.Name, label: g.Name }))}
+          />
+        )}
         <InputNumber min={0} value={scaleCount} onChange={(v) => setScaleCount(v ?? 0)} />
       </Modal>
       <Modal title={`${t('jd.dispatchTitle')} ${id}`} open={dispatchOpen} onCancel={() => setDispatchOpen(false)}
